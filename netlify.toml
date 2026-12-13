@@ -1,0 +1,14 @@
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+Repeat with a new file named package.json:
+json
+{
+  "name": "convoy",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@netlify/blobs": "^8.1.0" }
+}
