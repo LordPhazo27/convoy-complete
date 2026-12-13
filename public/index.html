@@ -4,6 +4,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Convoy"><meta name="theme-color" content="#0e7a5f">
 <title>Convoy</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <style>
 :root{--paper:#eef1e8;--card:#fff;--ink:#17302b;--mut:#5d716b;--sign:#0e7a5f;--amber:#f0a500;--red:#b8362b;--line:#d5dccf;--mapbg:#dfe7d8;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--paper:#14201d;--card:#1d2d29;--ink:#e8efe9;--mut:#9fb2ab;--sign:#3fc9a0;--amber:#f5b82e;--red:#ef7b6f;--line:#2e423d;--mapbg:#182623;color-scheme:dark}}
@@ -27,8 +29,11 @@ h2{font-size:17px;margin:16px 0 6px}
 .ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--sign);color:#fff;font-weight:700;flex:none}
 .tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mut)}
 .mapwrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
-svg{display:block;width:100%;height:auto;background:var(--mapbg)}
-.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.zoom button{width:38px;padding:8px 0}
+#map{height:60vh;min-height:320px;background:var(--mapbg);z-index:0}
+.pin{width:40px;height:40px;margin:0 auto;border-radius:50%;background:var(--sign);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.pin.drv{background:var(--amber);font-size:22px}.pin.me{border-color:#17302b}
+.plab{text-align:center;font:700 11px/1 system-ui;color:#17302b;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 5px;margin:2px auto 0;width:max-content;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zoom{z-index:1000;position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.zoom button{width:38px;padding:8px 0}
 .banner{background:var(--amber);color:#2a1c00;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-weight:600}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid .row{margin:0;display:block}.grid b{font-size:22px;display:block}
 .setup{padding:24px 18px;max-width:460px;margin:auto;display:grid;gap:12px}.setup h1{font-size:34px;margin:0}
@@ -80,7 +85,7 @@ function geo(){
  const m=S&&S.members.find(x=>x.id===S.real);
  if(!m||!m.sharing||m.status!=='active')return;
  if(!navigator.geolocation){toast('This browser has no location support');return}
- watch=navigator.geolocation.watchPosition(p=>{const c=p.coords,m=S.members.find(x=>x.id===S.real);if(!m)return;update(m,c.latitude,c.longitude,c.speed,p.timestamp);if(!m.fixed){center=[c.latitude,c.longitude];m.fixed=1}save();refresh()},
+ watch=navigator.geolocation.watchPosition(p=>{const c=p.coords,m=S.members.find(x=>x.id===S.real);if(!m)return;update(m,c.latitude,c.longitude,c.speed,p.timestamp);if(!m.fixed){center=[c.latitude,c.longitude];m.fixed=1;if(LM&&tab==='map')LM.setView(center,15)}save();refresh()},
   ()=>toast('Location is blocked. Allow it in Settings › Privacy › Location Services.'),{enableHighAccuracy:true,maximumAge:5000})}
 function sim(){
  if(!S)return;const t=Date.now();
@@ -160,24 +165,34 @@ function go(t){
 function refresh(){header();if(tab==='map')paintMap();else if(tab==='people')paintPeople()}
 
 /* ---- map ---- */
-function vMap(){return`<div id="mb"></div><div class="mapwrap"><svg id="map" viewBox="0 0 360 420"></svg><div class="zoom"><button data-a="z" data-v="1">+</button><button data-a="z" data-v="-1">−</button><button data-a="fit">◎</button></div></div><div id="sel"></div>`}
-const px=m=>[180+(m.lon-center[1])*Math.cos(center[0]*Math.PI/180)*22000*zoom,210-(m.lat-center[0])*22000*zoom];
+function vMap(){return`<div id="mb"></div><div class="mapwrap"><div id="map"></div><div class="zoom"><button data-a="fit" title="Show everyone">◎</button></div></div><div id="sel"></div>`}
+let LM=null,mk2={},mz=14;
+function pin(m){
+ const c=car(m),d=m.driving&&c;
+ return L.divIcon({className:'',iconSize:[90,56],iconAnchor:[45,22],html:`<div class="pin${d?' drv':''}${m.id===S.meId?' me':''}">${d?TYPES[c.type]:esc(m.name[0].toUpperCase())}</div><div class="plab">${esc(m.name)}</div>`})}
 function paintMap(){
- const svg=$('#map');if(!svg)return;
- const ox=(-center[1]*22000*zoom)%90,oy=(center[0]*22000*zoom)%90;let r='';
- for(let i=-1;i<5;i++)r+=`<path d="M${ox+90*i} 0V420" stroke="var(--card)" stroke-width="9"/>`;
- for(let j=-1;j<6;j++)r+=`<path d="M0 ${oy+90*j}H360" stroke="var(--card)" stroke-width="9"/>`;
- vis().forEach(m=>{const p=px(m),c=car(m),d=m.driving&&c;
-  r+=`<g data-a="sel" data-id="${m.id}" transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)})"><circle r="${d?19:15}" fill="${d?'var(--amber)':'var(--sign)'}" stroke="${m.id===S.meId?'var(--ink)':'var(--card)'}" stroke-width="3"/><text text-anchor="middle" dy=".35em" font-size="${d?18:13}" fill="#fff" font-weight="700">${d?TYPES[c.type]:esc(m.name[0].toUpperCase())}</text><text y="33" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${esc(m.name)}</text></g>`});
- svg.innerHTML=r;
- const m=me();$('#mb').innerHTML=m.sharing?'':'<div class="banner">Your sharing is paused. Others cannot see you.</div>';
- const s=S.members.find(x=>x.id===sel);
- $('#sel').innerHTML=s?`<div class="row"><span class="ic">${esc(s.name[0].toUpperCase())}</span><div class="grow"><b>${esc(s.name)}</b><small>${status(s)}</small></div></div>`:'<p class="mut">Tap a person on the map for details. A vehicle icon means they are driving.</p>'}
+ const el=$('#map');if(!el)return;
+ if(typeof L==='undefined'){el.innerHTML='<p class="mut" style="padding:14px">The map could not load. Check your connection and reopen Convoy.</p>';return}
+ if(!LM||LM.getContainer()!==el){
+  if(LM)LM.remove();
+  LM=L.map(el).setView(center,mz);mk2={};
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(LM);
+  LM.on('moveend',()=>{const c=LM.getCenter();center=[c.lat,c.lng];mz=LM.getZoom()});
+  setTimeout(()=>LM&&LM.invalidateSize(),0)}
+ const ids={};
+ vis().forEach(m=>{
+  ids[m.id]=1;const ll=[m.lat,m.lon],k=(m.driving&&car(m)?car(m).type:'-')+m.name+(m.id===S.meId);
+  if(mk2[m.id]){mk2[m.id].setLatLng(ll);if(mk2[m.id]._k!==k){mk2[m.id].setIcon(pin(m));mk2[m.id]._k=k}}
+  else{const x=L.marker(ll,{icon:pin(m)}).addTo(LM);x._k=k;x.on('click',()=>{sel=m.id;paintSel()});mk2[m.id]=x}});
+ Object.keys(mk2).forEach(id=>{if(!ids[id]){mk2[id].remove();delete mk2[id]}});
+ $('#mb').innerHTML=me().sharing?'':'<div class="banner">Your sharing is paused. Others cannot see you.</div>';
+ paintSel()}
+function paintSel(){
+ const s=S.members.find(x=>x.id===sel),e=$('#sel');if(!e)return;
+ e.innerHTML=s?`<div class="row"><span class="ic">${esc(s.name[0].toUpperCase())}</span><div class="grow"><b>${esc(s.name)}</b><small>${status(s)}</small></div></div>`:'<p class="mut">Tap a person on the map for details. A vehicle icon means they are driving.</p>'}
 function fit(){
- const v=vis();if(!v.length)return;const la=v.map(m=>m.lat),lo=v.map(m=>m.lon);
- center=[(Math.max(...la)+Math.min(...la))/2,(Math.max(...lo)+Math.min(...lo))/2];
- const span=Math.max(Math.max(...la)-Math.min(...la),(Math.max(...lo)-Math.min(...lo))*.8,.002);
- zoom=Math.min(8,Math.max(.1,300/(span*22000)));paintMap()}
+ const v=vis();if(!LM||!v.length)return;
+ if(v.length===1)LM.setView([v[0].lat,v[0].lon],15);else LM.fitBounds(v.map(m=>[m.lat,m.lon]),{padding:[40,40],maxZoom:16})}
 
 /* ---- people ---- */
 function vPeople(){return`<h2>People</h2><input id="q" placeholder="Search by name, plan or status" value="${esc(q)}"><div id="pl"></div>${S.online&&me().role!=='owner'?`<div class="row"><div class="grow"><b>Leave this circle</b><small>Removes you and your location from it.</small></div><button class="ghost" data-a="leave">Leave</button></div>`:''}`}
@@ -243,7 +258,7 @@ function act(a,d){
  case'z':zoom=Math.min(8,Math.max(.1,zoom*(+d.v>0?1.6:1/1.6)));return paintMap();
  case'fit':return fit();
  case'sel':sel=d.id;return paintMap();
- case'locate':sel=d.id;{const s=S.members.find(x=>x.id===d.id);center=[s.lat,s.lon];zoom=2}return go('map');
+ case'locate':sel=d.id;{const s=S.members.find(x=>x.id===d.id);center=[s.lat,s.lon];mz=16}return go('map');
  case'share':
   if(m.status!=='active')return toast('Your account is '+m.status);
   m.sharing=!m.sharing;if(!m.sharing){m.lat=m.lon=null;m.driving=false;m.trip=null}
