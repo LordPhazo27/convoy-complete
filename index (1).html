@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Convoy"><meta name="theme-color" content="#0e7a5f">
+<title>Convoy</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="config.js"></script>
+<style>
+:root{--paper:#eef1e8;--card:#fff;--ink:#17302b;--mut:#5d716b;--sign:#0e7a5f;--amber:#f0a500;--red:#b8362b;--line:#d5dccf;--mapbg:#dfe7d8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--paper:#14201d;--card:#1d2d29;--ink:#e8efe9;--mut:#9fb2ab;--sign:#3fc9a0;--amber:#f5b82e;--red:#ef7b6f;--line:#2e423d;--mapbg:#182623;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:15px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px}
+header b{font-size:18px;display:block}small,.mut{color:var(--mut);font-size:13px}
+main{flex:1;overflow:auto;padding:0 14px 14px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;color:var(--mut);padding:12px 0;font:600 14px inherit;font-family:inherit}
+nav button.on{color:var(--sign);box-shadow:inset 0 3px var(--sign)}
+button{font-family:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.pri{background:var(--sign);border-color:var(--sign);color:#fff;font-weight:700}
+button.ghost{color:var(--red)}
+#pill{border-radius:99px;font-weight:700}#pill.on{background:var(--sign);color:#fff;border-color:var(--sign)}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+input[type=color]{padding:2px;height:40px}input[type=checkbox]{width:auto}
+h2{font-size:17px;margin:16px 0 6px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.grow{flex:1;min-width:0}.grow small{display:block}
+.ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--sign);color:#fff;font-weight:700;flex:none}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mut)}
+.mapwrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+#map{height:60vh;min-height:320px;background:var(--mapbg);z-index:0}
+.pin{width:40px;height:40px;margin:0 auto;border-radius:50%;background:var(--sign);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.pin.drv{background:var(--amber);font-size:22px}.pin.me{border-color:#17302b}
+.plab{text-align:center;font:700 11px/1 system-ui;color:#17302b;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 5px;margin:2px auto 0;width:max-content;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zoom{z-index:1000;position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.zoom button{width:38px;padding:8px 0}
+.banner{background:var(--amber);color:#2a1c00;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid .row{margin:0;display:block}.grid b{font-size:22px;display:block}
+.setup{padding:24px 18px;max-width:460px;margin:auto;display:grid;gap:12px}.setup h1{font-size:34px;margin:0}
+label{display:grid;gap:4px;font-weight:600}label.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;min-height:44px}
+textarea{width:100%;height:90px;font:12px monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:10px;display:none;max-width:90%;z-index:9}
+.fine{font-size:12px;color:var(--mut)}
+</style></head><body>
+<script>
+(()=>{
+const K='convoy.v1',$=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const TYPES={sedan:'🚗',suv:'🚙',truck:'🛻',van:'🚐',moto:'🏍️',ev:'⚡'};
+const TIERS={free:{cars:1,days:1},plus:{cars:3,days:30},family:{cars:8,days:90}};
+const mph=v=>Math.round((v||0)*2.237);
+let S=null;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+let tab='map',zoom=1,center=[36.1627,-86.7816],sel=null,q='',watch=null,timer=null,st2=null,busy=false;
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Local storage is full or blocked')}
+ try{if(window.ReactNativeWebView&&S&&S.online){const r=S.members.find(x=>x.id===S.real);window.ReactNativeWebView.postMessage(JSON.stringify({code:S.online.code,token:S.online.token,sharing:!!(r&&r.sharing&&r.status==='active')}))}}catch(e){}}
+function toast(t){const e=$('#toast');if(!e)return;e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)}
+const me=()=>S.members.find(m=>m.id===S.meId);
+const owner=()=>S.members.find(m=>m.id===S.ownerId);
+const vis=()=>S.members.filter(m=>m.status==='active'&&m.sharing&&m.lat!=null);
+const car=m=>(m.cars||[]).find(c=>c.id===m.car)||(m.cars||[])[0];
+const mk=(name,o)=>Object.assign({id:uid(),name,role:'member',tier:'free',status:'active',sharing:true,lat:null,lon:null,speed:0,ts:0,driving:false,demo:false,cars:[],car:null},o||{});
+const mkCar=(name,type,color)=>({id:uid(),name,type,color});
+const txt=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent};
+function ago(t){if(!t)return'never';const s=(Date.now()-t)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return Math.floor(s/86400)+' d ago'}
+function dist(a,b,c,d){return Math.hypot((c-a)*111320,(d-b)*111320*Math.cos(a*Math.PI/180))}
+function status(m){
+ if(m.status==='pending')return'Invite pending';
+ if(m.status==='suspended')return'Suspended by owner';
+ if(!m.sharing)return'Sharing paused';
+ if(m.lat==null)return'Waiting for location';
+ if(m.driving){const c=car(m);return'Driving '+(c?TYPES[c.type]+' '+esc(c.name):'')+' · '+mph(m.speed)+' mph'}
+ return'Parked · '+ago(m.ts)}
+
+/* ---- location updates, driving + trips ---- */
+function update(m,lat,lon,spd,ts){
+ if(m.lat!=null){const d=dist(m.lat,m.lon,lat,lon);if(spd==null)spd=d/Math.max(1,(ts-m.ts)/1000);if(m.trip)m.trip.dist+=d}
+ m.lat=lat;m.lon=lon;m.speed=spd||0;m.ts=ts;m.driving=m.speed>=4.5;
+ if(m.driving){m.stopAt=0;if(!m.trip)m.trip={start:ts,dist:0,car:m.car}}
+ else if(m.trip){m.stopAt=m.stopAt||ts;if(ts-m.stopAt>60000){if(m.trip.dist>200){S.trips.unshift({id:uid(),who:m.id,car:m.trip.car,start:m.trip.start,end:ts,dist:m.trip.dist});S.trips.length=Math.min(S.trips.length,200)}m.trip=null}}
+}
+function geo(){
+ if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
+ const m=S&&S.members.find(x=>x.id===S.real);
+ if(!m||!m.sharing||m.status!=='active')return;
+ if(!navigator.geolocation){toast('This browser has no location support');return}
+ watch=navigator.geolocation.watchPosition(p=>{const c=p.coords,m=S.members.find(x=>x.id===S.real);if(!m)return;update(m,c.latitude,c.longitude,c.speed,p.timestamp);if(!m.fixed){center=[c.latitude,c.longitude];m.fixed=1;if(tab==='map'){if(GKEY&&GM){GM.setCenter({lat:center[0],lng:center[1]});GM.setZoom(15)}else if(LM)LM.setView(center,15)}}save();refresh()},
+  ()=>toast('Location is blocked. Allow it in Settings › Privacy › Location Services.'),{enableHighAccuracy:true,maximumAge:5000})}
+function sim(){
+ if(!S)return;const t=Date.now();
+ S.members.forEach(m=>{
+  if(!m.demo||m.status!=='active'||!m.sharing)return;
+  if(m.lat==null){m.lat=center[0]+(Math.random()-.5)*.03;m.lon=center[1]+(Math.random()-.5)*.03}
+  const s=m.sim=m.sim||{wait:0};
+  if(s.wait>0){s.wait--;return update(m,m.lat,m.lon,0,t)}
+  if(s.tgt&&dist(m.lat,m.lon,s.tgt[0],s.tgt[1])<40){s.tgt=null;s.wait=15+Math.random()*25|0;return update(m,m.lat,m.lon,0,t)}
+  if(!s.tgt)s.tgt=[center[0]+(Math.random()-.5)*.04,center[1]+(Math.random()-.5)*.05];
+  const d=dist(m.lat,m.lon,s.tgt[0],s.tgt[1]),f=Math.min(d,26)/d;
+  update(m,m.lat+(s.tgt[0]-m.lat)*f,m.lon+(s.tgt[1]-m.lon)*f,13,t)});
+ save();refresh()}
+
+/* ---- online sync ---- */
+async function api(p,b){
+ let r;try{r=await fetch('/api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})}catch(e){throw new Error('Could not reach the server. Online circles need the Netlify version.')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const e=new Error(j.error||'Server error');e.status=r.status;throw e}return j}
+async function sync(){
+ if(busy||!S||!S.online)return;busy=true;
+ const ops=S.ops.splice(0);
+ try{
+  const mine=S.members.find(x=>x.id===S.real);
+  const j=await api('sync',{code:S.online.code,token:S.online.token,ops,me:{sharing:mine.sharing,lat:mine.lat,lon:mine.lon,speed:mine.speed,car:mine.car,cars:mine.cars}});
+  const s=j.members.find(x=>x.id===S.real),pt=mine.tier;
+  if(s){mine.name=s.name;mine.role=s.role;mine.tier=s.tier;mine.status=s.status;
+   if(s.status!=='active'&&mine.sharing){mine.sharing=false;mine.lat=mine.lon=null;mine.driving=false;mine.trip=null;geo()}
+   if(s.tier!==pt){mine.cars=s.cars;mine.car=s.car}}
+  S.members=j.members.map(x=>x.id===S.real?mine:x);S.circle=j.circle;S.ownerId=j.ownerId;sync.off=0;save();refresh()
+ }catch(e){
+  S.ops.unshift(...ops);
+  if(e.status===401||(e.status===404&&e.message==='Circle not found')){toast('You are no longer in this circle');try{localStorage.removeItem(K)}catch(x){}S=null;setup()}
+  else if(!sync.off){sync.off=1;toast('Offline. Retrying…')}
+ }finally{busy=false}}
+
+/* ---- setup ---- */
+function setup(){
+ document.body.innerHTML=`<div class="setup"><h1>Convoy</h1><p>A private location circle for your family or crew. See who is driving, in which vehicle, and where they are.</p>
+ <label>Your name<input id="sn" autocomplete="given-name"></label>
+ <label>Circle name<input id="sc" value="Home circle"></label>
+ <label>Where to keep it<select id="sm" onchange="document.getElementById('jc').style.display=this.value==='join'?'grid':'none'"><option value="local">Only on this phone (demo)</option><option value="new">New online circle</option><option value="join">Join an online circle</option></select></label>
+ <label id="jc" style="display:none">Circle code<input id="sj" autocapitalize="none" autocomplete="off"></label>
+ <label class="chk"><input type="checkbox" id="sd" checked> Add demo members so I can try it out</label>
+ <label class="chk"><input type="checkbox" id="sk"> I understand my location is shared only with people in this circle, only while sharing is on, and I can pause it from the top bar at any time.</label>
+ <button class="pri" id="go">Create circle</button>
+ <p class="fine">Everything stays in this browser's local storage. Nothing is uploaded.</p></div><div id="toast"></div>`;
+ $('#go').onclick=async()=>{
+  const n=$('#sn').value.trim();
+  if(!n)return toast('Enter your name');
+  if(!$('#sk').checked)return toast('Please confirm how sharing works');
+  if($('#sm').value!=='local'){
+   try{toast('Connecting…');
+    const j=await api($('#sm').value==='new'?'create':'join',{name:n,circle:$('#sc').value,code:$('#sj').value});
+    S={v:1,circle:j.circle,ownerId:j.ownerId,real:j.meId,meId:j.meId,members:j.members,trips:[],log:[],online:{code:j.code,token:j.token},ops:[]};
+    save();return boot()}catch(e){return toast(e.message)}}
+  const o=mk(n,{role:'owner',tier:'family',cars:[mkCar('My car','sedan','#0e7a5f')]});o.car=o.cars[0].id;
+  S={v:1,circle:$('#sc').value.trim()||'Home circle',ownerId:o.id,real:o.id,meId:o.id,members:[o],trips:[],log:[]};
+  if($('#sd').checked){
+   [['Maya','plus','suv','Subaru Outback','#b8362b'],['Theo','free','ev','Model 3','#2e5cb8'],['June','family','sedan','Buick LeSabre','#7a5c0e']].forEach(d=>{
+    const m=mk(d[0],{tier:d[1],demo:true,cars:[mkCar(d[3],d[2],d[4])]});m.car=m.cars[0].id;S.members.push(m)})}
+  save();boot()}}
+
+/* ---- shell ---- */
+function boot(){
+ document.body.innerHTML=`<header><div><b id="cn"></b><small id="who"></small></div><button id="pill"></button></header><main id="v"></main>
+ <nav>${[['map','Map'],['people','People'],['garage','Garage'],['owner','Owner']].map(t=>`<button data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</nav><div id="toast"></div>`;
+ geo();go(tab);clearInterval(timer);timer=setInterval(sim,2000);clearInterval(st2);st2=setInterval(sync,4000);sync()}
+function header(){
+ const m=me();$('#cn').textContent=S.circle;
+ $('#who').innerHTML=m.id===S.ownerId?'You are the owner':`Viewing as ${esc(m.name)} · <a href="#" data-a="back">back to owner</a>`;
+ const p=$('#pill');p.className=m.sharing&&m.status==='active'?'on':'';p.textContent=m.sharing&&m.status==='active'?'Sharing on':'Sharing paused';p.dataset.a='share'}
+function go(t){
+ tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));header();
+ $('#v').innerHTML={map:vMap,people:vPeople,garage:vGarage,owner:vOwner}[t]();
+ if(t==='map')paintMap();if(t==='people')paintPeople()}
+function refresh(){header();if(tab==='map')paintMap();else if(tab==='people')paintPeople()}
+
+/* ---- map ---- */
+function vMap(){return`<div id="mb"></div><div class="mapwrap"><div id="map"></div><div class="zoom"><button data-a="fit" title="Show everyone">◎</button>${GKEY?'':`<button data-a="layer" id="lb" title="Street or satellite">${mapMode==='sat'?'🗺️':'🛰️'}</button>`}</div></div><div id="sel"></div>`}
+const GKEY=String(window.GKEY||'').trim();
+let LM=null,mk2={},mz=14,GM=null,gmk={},gready=null;
+let mapMode='street';try{mapMode=localStorage.getItem('convoy.map')==='sat'?'sat':'street'}catch(e){}
+function pinHtml(m){const c=car(m),d=m.driving&&c;return`<div class="pin${d?' drv':''}${m.id===S.meId?' me':''}">${d?TYPES[c.type]:esc(m.name[0].toUpperCase())}</div><div class="plab">${esc(m.name)}</div>`}
+function pin(m){return L.divIcon({className:'',iconSize:[90,56],iconAnchor:[45,22],html:pinHtml(m)})}
+function setBase(){
+ if(LM._base)LM._base.forEach(l=>l.remove());
+ const t=(u,o)=>L.tileLayer(u,o),E='https://server.arcgisonline.com/ArcGIS/rest/services/';
+ LM._base=mapMode==='sat'?[
+  t(E+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
+  t(E+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18}),
+  t(E+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18})
+ ]:[t('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'})];
+ LM._base.forEach(l=>l.addTo(LM))}
+function paintMap(){
+ const el=$('#map');if(!el)return;
+ if(GKEY)return paintG();
+ if(typeof L==='undefined'){el.innerHTML='<p class="mut" style="padding:14px">The map could not load. Check your connection and reopen Convoy.</p>';return}
+ if(!LM||LM.getContainer()!==el){
+  if(LM)LM.remove();
+  LM=L.map(el).setView(center,mz);mk2={};
+  setBase();
+  LM.on('moveend',()=>{const c=LM.getCenter();center=[c.lat,c.lng];mz=LM.getZoom()});
+  setTimeout(()=>LM&&LM.invalidateSize(),0)}
+ const ids={};
+ vis().forEach(m=>{
+  ids[m.id]=1;const ll=[m.lat,m.lon],k=(m.driving&&car(m)?car(m).type:'-')+m.name+(m.id===S.meId);
+  if(mk2[m.id]){mk2[m.id].setLatLng(ll);if(mk2[m.id]._k!==k){mk2[m.id].setIcon(pin(m));mk2[m.id]._k=k}}
+  else{const x=L.marker(ll,{icon:pin(m)}).addTo(LM);x._k=k;x.on('click',()=>{sel=m.id;paintSel()});mk2[m.id]=x}});
+ Object.keys(mk2).forEach(id=>{if(!ids[id]){mk2[id].remove();delete mk2[id]}});
+ $('#mb').innerHTML=me().sharing?'':'<div class="banner">Your sharing is paused. Others cannot see you.</div>';
+ paintSel()}
+function gload(){
+ if(gready)return gready;
+ window.gm_authFailure=()=>{const e=$('#map');if(e)e.innerHTML='<p class="mut" style="padding:14px">Google rejected the map key. Check that the key is right, Maps JavaScript API is enabled, billing is on, and the website restriction matches this address.</p>'};
+ gready=new Promise((res,rej)=>{window.__gm=res;const t=document.createElement('script');t.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(GKEY)+'&loading=async&v=weekly&callback=__gm';t.onerror=rej;document.head.appendChild(t)}).then(()=>google.maps.importLibrary('marker'));
+ gready.catch(()=>{gready=null});return gready}
+function paintG(){
+ gload().then(()=>{
+  const el=$('#map');if(!el)return;
+  if(!GM||GM.getDiv()!==el){
+   el.innerHTML='';GM=new google.maps.Map(el,{center:{lat:center[0],lng:center[1]},zoom:mz,mapId:'DEMO_MAP_ID',disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});gmk={};
+   GM.addListener('idle',()=>{const c=GM.getCenter();if(c){center=[c.lat(),c.lng()];mz=GM.getZoom()}})}
+  const ids={};
+  vis().forEach(m=>{
+   ids[m.id]=1;const pos={lat:m.lat,lng:m.lon},c=car(m),k=(m.driving&&c?c.type:'-')+m.name+(m.id===S.meId);
+   if(gmk[m.id]){gmk[m.id].position=pos;if(gmk[m.id]._k!==k){gmk[m.id].content=gcontent(m,m.id);gmk[m.id]._k=k}}
+   else{const x=new google.maps.marker.AdvancedMarkerElement({map:GM,position:pos,content:gcontent(m,m.id)});x._k=k;gmk[m.id]=x}});
+  Object.keys(gmk).forEach(id=>{if(!ids[id]){gmk[id].map=null;delete gmk[id]}});
+  $('#mb').innerHTML=me().sharing?'':'<div class="banner">Your sharing is paused. Others cannot see you.</div>';
+  paintSel()
+ }).catch(()=>{const e=$('#map');if(e)e.innerHTML='<p class="mut" style="padding:14px">Google Maps could not load. Check your connection and the map key.</p>'})}
+function gcontent(m,id){const d=document.createElement('div');d.innerHTML=pinHtml(m);d.style.cssText='width:90px;transform:translateY(34px);cursor:pointer';d.addEventListener('click',()=>{sel=id;paintSel()});return d}
+function paintSel(){
+ const s=S.members.find(x=>x.id===sel),e=$('#sel');if(!e)return;
+ e.innerHTML=s?`<div class="row"><span class="ic">${esc(s.name[0].toUpperCase())}</span><div class="grow"><b>${esc(s.name)}</b><small>${status(s)}</small></div></div>`:'<p class="mut">Tap a person on the map for details. A vehicle icon means they are driving.</p>'}
+function fit(){
+ const v=vis();
+ if(GKEY){if(!GM||!v.length)return;if(v.length===1){GM.setCenter({lat:v[0].lat,lng:v[0].lon});GM.setZoom(15)}else{const b=new google.maps.LatLngBounds();v.forEach(m=>b.extend({lat:m.lat,lng:m.lon}));GM.fitBounds(b,40)}return}
+ if(!LM||!v.length)return;
+ if(v.length===1)LM.setView([v[0].lat,v[0].lon],15);else LM.fitBounds(v.map(m=>[m.lat,m.lon]),{padding:[40,40],maxZoom:16})}
+
+/* ---- people ---- */
+function vPeople(){return`<h2>People</h2><input id="q" placeholder="Search by name, plan or status" value="${esc(q)}"><div id="pl"></div>${S.online&&me().role!=='owner'?`<div class="row"><div class="grow"><b>Leave this circle</b><small>Removes you and your location from it.</small></div><button class="ghost" data-a="leave">Leave</button></div>`:''}`}
+function paintPeople(){
+ const l=$('#pl');if(!l)return;const k=q.toLowerCase();
+ const rows=S.members.filter(m=>!k||(m.name+' '+m.tier+' '+txt(status(m))).toLowerCase().includes(k));
+ l.innerHTML=rows.map(m=>`<div class="row"><span class="ic" style="background:${m.driving?'var(--amber)':'var(--sign)'}">${m.driving&&car(m)?TYPES[car(m).type]:esc(m.name[0].toUpperCase())}</span><div class="grow"><b>${esc(m.name)}</b><span class="tag">${m.role}</span><span class="tag">${m.tier}</span><small>${status(m)}</small></div>${m.status==='active'&&m.sharing&&m.lat!=null?`<button data-a="locate" data-id="${m.id}">Locate</button>`:''}</div>`).join('')||'<p class="mut">No one matches that search.</p>'}
+
+/* ---- garage ---- */
+function vGarage(){
+ const m=me(),cap=TIERS[m.tier].cars,days=TIERS[m.tier].days;
+ const trips=S.trips.filter(t=>t.who===m.id&&Date.now()-t.end<days*864e5).slice(0,8);
+ return`<h2>${esc(m.name)}'s vehicles</h2><p class="mut">${m.cars.length} of ${cap} on the ${m.tier} plan. The active vehicle shows on the map while you drive.</p>`+
+ m.cars.map(c=>`<div class="row"><span class="ic" style="background:${esc(c.color)}">${TYPES[c.type]}</span><div class="grow"><b>${esc(c.name)}</b><small>${c.id===m.car?'Active':'Not in use'}</small></div>${c.id===m.car?'':`<button data-a="carset" data-id="${c.id}">Use</button>`}<button class="ghost" data-a="cardel" data-id="${c.id}">Delete</button></div>`).join('')+
+ `<h2>Add a vehicle</h2><div class="grid"><input id="cn2" placeholder="Name, e.g. Blue Tacoma"><select id="ct">${Object.keys(TYPES).map(t=>`<option value="${t}">${TYPES[t]} ${t}</option>`).join('')}</select></div><div class="row"><input id="cc" type="color" value="#0e7a5f" style="width:70px"><button class="pri" data-a="caradd">Add vehicle</button></div>
+ <h2>Recent trips</h2><p class="mut">Your ${m.tier} plan keeps ${days} day${days>1?'s':''} of history.</p>`+
+ (trips.map(t=>{const c=m.cars.find(x=>x.id===t.car);return`<div class="row"><span class="ic">${c?TYPES[c.type]:'🚗'}</span><div class="grow"><b>${(t.dist/1609).toFixed(1)} mi</b><small>${new Date(t.start).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></div></div>`}).join('')||'<p class="mut">No trips yet. A trip is saved when you stop for a minute after driving.</p>')}
+
+/* ---- owner ---- */
+function vOwner(){
+ const m=me();if(m.role!=='owner')return`<h2>Owner tools</h2><p class="mut">Only the circle owner can manage members and plans. Use "back to owner" at the top to return.</p>`;
+ const act=S.members.filter(x=>x.status==='active').length,drv=S.members.filter(x=>x.driving&&x.sharing&&x.status==='active').length;
+ return`<h2>Overview</h2><div class="grid"><div class="row"><b>${S.members.length}</b><small>Members</small></div><div class="row"><b>${drv}</b><small>Driving now (${act} active)</small></div></div>
+ ${S.online?`<div class="row"><b>${S.online.code.toUpperCase()}</b><div class="grow"><small>Circle code. People join with it, then you accept them below.</small></div></div>`:''}<h2>Invite someone</h2><div class="row"><input id="in" placeholder="Name"><button class="pri" data-a="invite">Invite</button></div>
+ <h2>Members and plans</h2><p class="mut">Plans control vehicles and trip history. Billing is not connected.</p>`+
+ S.members.map(x=>`<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(x.name)}</b><span class="tag">${x.role}</span><small>${status(x)}</small></div>
+ <select data-tier="${x.id}" style="width:auto">${Object.keys(TIERS).map(t=>`<option${t===x.tier?' selected':''}>${t}</option>`).join('')}</select>
+ ${x.status==='pending'?`<button data-a="accept" data-id="${x.id}">Mark accepted</button>`:''}
+ ${x.role==='owner'?'':x.status==='suspended'?`<button data-a="restore" data-id="${x.id}">Restore</button>`:`<button data-a="suspend" data-id="${x.id}">Suspend</button>`}
+ ${x.id===S.meId||S.online?'':`<button data-a="as" data-id="${x.id}">View as</button>`}
+ ${x.role==='owner'?'':`<button class="ghost" data-a="remove" data-id="${x.id}">Remove</button>`}</div>`).join('')+
+ `<h2>Command line</h2><div class="row"><input id="cmd" placeholder="help"><button data-a="run">Run</button></div><pre id="out">Type help for commands.</pre>
+ <h2>Activity</h2>${S.log.slice(0,6).map(l=>`<small class="mut" style="display:block">${ago(l.t)} · ${esc(l.m)}</small>`).join('')||'<p class="mut">Nothing yet.</p>'}
+ <h2>Backup</h2><p class="mut">Data lives only in this browser. Export to move it or keep a copy.</p><textarea id="bk"></textarea><div class="row"><button data-a="export">Export</button><button data-a="import">Import</button><button class="ghost" data-a="reset">Erase all</button></div>`}
+
+/* ---- owner commands ---- */
+const byName=n=>{n=n.toLowerCase();return S.members.find(m=>m.name.toLowerCase()===n)||S.members.find(m=>m.name.toLowerCase().includes(n))};
+const op=o=>{if(S.online)S.ops.push(o)};
+const log=m=>{S.log.unshift({t:Date.now(),m});S.log.length=Math.min(S.log.length,50)};
+function cmd(line){
+ if(me().role!=='owner')return'Owner only.';
+ const a=line.trim().split(/\s+/),c=(a.shift()||'').toLowerCase();
+ if(c==='help')return'list\nfind <name>\ntier <name> free|plus|family\nsuspend <name>\nrestore <name>\nremove <name>\ninvite <name>';
+ if(c==='list')return S.members.map(m=>`${m.name} (${m.tier}, ${m.status})`).join('\n');
+ if(c==='invite'){if(S.online)return'Share circle code '+S.online.code.toUpperCase()+'. People join with it, then you accept them under Members and plans.';const n=a.join(' ');if(!n)return'Usage: invite <name>';const m=mk(n,{status:'pending',demo:true});S.members.push(m);log('Invited '+n);save();return`Invited ${n}. Invite code ${uid().toUpperCase().slice(0,6)}.`}
+ let t=null;if(c==='tier')t=a.pop();
+ const m=byName(a.join(' '));
+ if(!['find','tier','suspend','restore','remove'].includes(c))return'Unknown command. Type help.';
+ if(!m)return'No member matches that name.';
+ if(c==='find')return`${m.name}: ${txt(status(m))}, ${m.tier} plan`;
+ if(m.role==='owner'&&c!=='tier')return'The owner cannot be changed this way.';
+ if(c==='tier'){if(!TIERS[t])return'Plan must be free, plus or family.';m.tier=t;op({op:'tier',id:m.id,tier:t});log(`${m.name} moved to ${t}`)}
+ if(c==='suspend'){m.status='suspended';m.driving=false;m.trip=null;op({op:'suspend',id:m.id});log('Suspended '+m.name)}
+ if(c==='restore'){m.status='active';op({op:'restore',id:m.id});log('Restored '+m.name)}
+ if(c==='remove'){S.members=S.members.filter(x=>x!==m);op({op:'remove',id:m.id});log('Removed '+m.name)}
+ save();return'Done: '+c+' '+m.name}
+
+/* ---- actions ---- */
+function act(a,d){
+ const m=me();
+ switch(a){
+ case'tab':return go(d.t);
+ case'z':zoom=Math.min(8,Math.max(.1,zoom*(+d.v>0?1.6:1/1.6)));return paintMap();
+ case'fit':return fit();
+ case'layer':mapMode=mapMode==='sat'?'street':'sat';try{localStorage.setItem('convoy.map',mapMode)}catch(e){}if(LM)setBase();{const b=$('#lb');if(b)b.textContent=mapMode==='sat'?'🗺️':'🛰️'}return;
+ case'sel':sel=d.id;return paintMap();
+ case'locate':sel=d.id;{const s=S.members.find(x=>x.id===d.id);center=[s.lat,s.lon];mz=16}return go('map');
+ case'share':
+  if(m.status!=='active')return toast('Your account is '+m.status);
+  m.sharing=!m.sharing;if(!m.sharing){m.lat=m.lon=null;m.driving=false;m.trip=null}
+  save();geo();sync();return go(tab);
+ case'back':S.meId=S.ownerId;save();return go('owner');
+ case'as':S.meId=d.id;save();return go('map');
+ case'carset':m.car=d.id;save();return go('garage');
+ case'cardel':m.cars=m.cars.filter(c=>c.id!==d.id);if(m.car===d.id)m.car=m.cars[0]?m.cars[0].id:null;save();return go('garage');
+ case'caradd':{
+  const n=$('#cn2').value.trim();if(!n)return toast('Name the vehicle');
+  if(m.cars.length>=TIERS[m.tier].cars)return toast('Your plan is full. Ask the owner to change it.');
+  const c=mkCar(n,$('#ct').value,$('#cc').value);m.cars.push(c);if(!m.car)m.car=c.id;save();return go('garage')}
+ case'invite':{const r=cmd('invite '+$('#in').value);toast(r);return go('owner')}
+ case'accept':{const x=S.members.find(y=>y.id===d.id);x.status='active';op({op:'accept',id:x.id});log(x.name+' accepted the invite');save();return go('owner')}
+ case'suspend':case'restore':case'remove':{const x=S.members.find(y=>y.id===d.id);toast(cmd(a+' '+x.name));return go('owner')}
+ case'run':{const i=$('#cmd'),r=cmd(i.value);go('owner');$('#out').textContent=r;return}
+ case'export':$('#bk').value=JSON.stringify(Object.assign({},S,{online:null,ops:[]}));return;
+ case'import':try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.members)||!o.members.length)throw 0;S=o;save();boot();toast('Imported')}catch(e){toast('That backup could not be read')}return;
+ case'leave':if(!confirm('Leave this circle? Your location will be removed from it.'))return;
+  api('leave',{code:S.online.code,token:S.online.token}).catch(()=>{}).then(()=>{try{localStorage.removeItem(K)}catch(e){}S=null;setup()});return;
+ case'reset':if(confirm(S.online?'Delete this circle for everyone and erase it from this device?':'Erase this circle and all local data on this device?')){if(S.online)api('leave',{code:S.online.code,token:S.online.token}).catch(()=>{});try{localStorage.removeItem(K)}catch(e){}S=null;setup()}return}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!S)return;e.preventDefault();act(b.dataset.a,b.dataset)});
+document.addEventListener('change',e=>{const t=e.target.dataset&&e.target.dataset.tier;if(!t)return;const x=S.members.find(y=>y.id===t);x.tier=e.target.value;op({op:'tier',id:x.id,tier:x.tier});log(`${x.name} moved to ${x.tier}`);save();toast(`${x.name} is on ${x.tier}`)});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;paintPeople()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='cmd')act('run',{})});
+if(S&&S.members&&S.members.length){S.log=S.log||[];S.trips=S.trips||[];S.ops=S.ops||[];boot()}else setup();
+})();
+</script></body></html>
