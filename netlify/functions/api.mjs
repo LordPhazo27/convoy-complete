@@ -32,7 +32,7 @@ const locs={};await Promise.all(vis.map(async x=>{const v=await S.get("l-"+x.id,
 const pub=x=>({id:x.id,name:x.name,role:x.role,plan:x.plan,end:x.end,status:x.status,vehicle:x.vehicle,color:x.color,share:x.share,...(st?{email:x.email}:{})});
 return J({me:me.id,circle:DB.circle,banner:DB.banner,code:st?DB.code:undefined,users:(st?Object.values(DB.users):act).map(pub),locs})}
 if(b.a==="profile"){if(typeof b.name==="string"&&b.name.trim())me.name=b.name.trim().slice(0,40);
-if(VEH.includes(b.vehicle))me.vehicle=b.vehicle;if(/^#[0-9a-f]{6}$/i.test(b.color||""))me.color=b.color;
+if(/^[a-z0-9]{2,12}$/.test(b.vehicle||""))me.vehicle=b.vehicle;if(/^#[0-9a-f]{6}$/i.test(b.color||""))me.color=b.color;
 if(typeof b.share==="boolean"){me.share=b.share;if(!b.share)await S.delete("l-"+me.id)}
 await save();return J({ok:1})}
 if(b.a==="admin"){if(me.role==="member")return J({err:"Admins only"},403);const t=DB.users[b.id],own=me.role==="owner",days=864e5*Math.min(3650,+b.days||30);
