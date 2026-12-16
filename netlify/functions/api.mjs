@@ -1,103 +1,51 @@
-import { getStore } from "@netlify/blobs";
-
-const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const ALPHA = "abcdefghjkmnpqrstuvwxyz23456789";
-const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => ALPHA[b % ALPHA.length]).join("");
-const sha = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
-const TY = ["sedan", "suv", "truck", "van", "moto", "ev"];
-const CAP = { free: 1, plus: 3, family: 8 };
-const TIERS = Object.keys(CAP);
-const str = (s, n) => String(s == null ? "" : s).trim().slice(0, n);
-const num = (v, lo, hi) => (typeof v === "number" && isFinite(v) && v >= lo && v <= hi ? v : null);
-const cleanCars = (a, tier) => (Array.isArray(a) ? a : []).slice(0, CAP[tier]).map(c => ({
-  id: str(c && c.id, 12) || rnd(6), name: str(c && c.name, 30) || "Vehicle",
-  type: TY.includes(c && c.type) ? c.type : "sedan",
-  color: /^#[0-9a-f]{6}$/i.test(c && c.color) ? c.color : "#0e7a5f"
-}));
-const newMember = (name, role, tier, status, th) => {
-  const cars = [{ id: rnd(6), name: "My car", type: "sedan", color: "#0e7a5f" }];
-  return { id: rnd(8), name, role, tier, status, sharing: false, lat: null, lon: null, speed: 0, ts: 0, cars, car: cars[0].id, th };
-};
-// What other members may see. Location is only ever returned for active members who have sharing on.
-const pub = m => {
-  const live = m.status === "active" && m.sharing && m.lat != null;
-  return {
-    id: m.id, name: m.name, role: m.role, tier: m.tier, status: m.status,
-    sharing: !!(m.sharing && m.status === "active"),
-    lat: live ? m.lat : null, lon: live ? m.lon : null, speed: live ? m.speed : 0, ts: m.ts,
-    driving: !!(live && Date.now() - m.ts < 120000 && m.speed >= 4.5),
-    car: m.car, cars: m.cars, demo: false
-  };
-};
-const view = (c, me) => ({ code: c.code, circle: c.name, ownerId: c.ownerId, meId: me.id, members: c.members.map(pub) });
-
-export default async req => {
-  if (req.method !== "POST") return J({ error: "POST only" }, 405);
-  let b; try { b = await req.json(); } catch { return J({ error: "Bad request" }, 400); }
-  const p = new URL(req.url).pathname.split("/").pop();
-  const st = getStore({ name: "convoy", consistency: "strong" });
-
-  if (p === "create") {
-    const name = str(b.name, 30); if (!name) return J({ error: "Enter your name" }, 400);
-    const code = rnd(6), token = rnd(32);
-    const m = newMember(name, "owner", "family", "active", await sha(token));
-    const c = { code, name: str(b.circle, 40) || "Circle", ownerId: m.id, members: [m], created: Date.now() };
-    await st.setJSON(code, c);
-    return J({ ...view(c, m), token });
-  }
-
-  const code = str(b.code, 12).toLowerCase();
-  const c = code ? await st.get(code, { type: "json" }) : null;
-  if (!c) return J({ error: "Circle not found" }, 404);
-
-  if (p === "join") {
-    const name = str(b.name, 30); if (!name) return J({ error: "Enter your name" }, 400);
-    if (c.members.length >= 25) return J({ error: "This circle is full" }, 400);
-    const token = rnd(32);
-    const m = newMember(name, "member", "free", "pending", await sha(token));
-    c.members.push(m); await st.setJSON(code, c);
-    return J({ ...view(c, m), token });
-  }
-
-  const th = await sha(str(b.token, 64));
-  const me = c.members.find(m => m.th === th);
-  if (!me) return J({ error: "Not a member" }, 401);
-
-  if (p === "leave") {
-    if (me.role === "owner") await st.delete(code);
-    else { c.members = c.members.filter(m => m !== me); await st.setJSON(code, c); }
-    return J({ ok: 1 });
-  }
-
-  if (p === "sync") {
-    const u = b.me || {};
-    if (me.status === "active") {
-      if (typeof u.sharing === "boolean") me.sharing = u.sharing;
-      if (!me.sharing) { me.lat = me.lon = null; me.speed = 0; }
-      else {
-        const la = num(u.lat, -90, 90), lo = num(u.lon, -180, 180);
-        if (la != null && lo != null) { me.lat = la; me.lon = lo; me.speed = num(u.speed, 0, 120) || 0; me.ts = Date.now(); }
-      }
-      if (Array.isArray(u.cars)) me.cars = cleanCars(u.cars, me.tier);
-      if (typeof u.car === "string" && me.cars.some(x => x.id === u.car)) me.car = u.car;
-      if (!me.cars.some(x => x.id === me.car)) me.car = me.cars[0] ? me.cars[0].id : null;
-    } else { me.sharing = false; me.lat = me.lon = null; me.speed = 0; }
-
-    if (me.role === "owner" && Array.isArray(b.ops)) {
-      for (const o of b.ops.slice(0, 20)) {
-        const t = c.members.find(m => m.id === o.id);
-        if (!t || (t.role === "owner" && o.op !== "tier")) continue;
-        if (o.op === "tier" && TIERS.includes(o.tier)) { t.tier = o.tier; t.cars = cleanCars(t.cars, t.tier); if (!t.cars.some(x => x.id === t.car)) t.car = t.cars[0] ? t.cars[0].id : null; }
-        else if (o.op === "suspend") { t.status = "suspended"; t.sharing = false; t.lat = t.lon = null; t.speed = 0; }
-        else if (o.op === "restore" && t.status === "suspended") t.status = "active";
-        else if (o.op === "accept" && t.status === "pending") t.status = "active";
-        else if (o.op === "remove") c.members = c.members.filter(m => m !== t);
-      }
-    }
-    await st.setJSON(code, c);
-    return J(view(c, me));
-  }
-  return J({ error: "Unknown endpoint" }, 404);
-};
-
-export const config = { path: "/api/*" };
+import{getStore}from"@netlify/blobs";import crypto from"node:crypto";
+const J=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"content-type":"application/json","cache-control":"no-store"}});
+const rc=()=>crypto.randomBytes(3).toString("hex").toUpperCase(),hp=(p,s)=>crypto.scryptSync(p,s,32).toString("hex");
+const CAP={free:4,plus:12,pro:99},VEH=["sedan","suv","truck","sport"],COL=["#e11d48","#2563eb","#16a34a","#f59e0b","#7c3aed","#0891b2","#ea580c","#475569"];
+const eq=(a,b)=>a.length===b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
+export default async req=>{
+if(req.method!=="POST")return J({err:"POST only"},405);
+let b;try{b=await req.json()}catch{return J({err:"Bad request"},400)}
+const S=getStore({name:"convoy",consistency:"strong"});
+let sec=await S.get("secret");if(!sec){sec=crypto.randomBytes(32).toString("hex");await S.set("secret",sec)}
+let DB=await S.get("db",{type:"json"});if(!DB)DB={users:{},circle:"My Convoy",code:rc(),banner:null};
+const save=()=>S.setJSON("db",DB),sig=id=>id+"."+crypto.createHmac("sha256",sec).update(id).digest("hex"),now=Date.now();
+let dirty=false;for(const u of Object.values(DB.users))if(u.end&&u.end<now){u.plan="free";u.end=null;dirty=true}
+if(dirty)await save();
+if(b.a==="ping")return J({ok:1});
+if(b.a==="join"){const em=String(b.email||"").trim().toLowerCase(),pw=String(b.pass||"");
+if(!/\S+@\S+\.\S+/.test(em)||pw.length<6)return J({err:"Enter a valid email and a passcode of 6+ characters"});
+let u=Object.values(DB.users).find(x=>x.email===em);
+if(u){if(!eq(hp(pw,u.salt),u.ph))return J({err:"Wrong email or passcode"},401);if(u.status!=="active")return J({err:"This account is suspended"},403)}
+else{const n=Object.keys(DB.users).length,first=!n;if(!first&&String(b.code||"").trim().toUpperCase()!==DB.code)return J({err:"Wrong invite code"},403);
+const nm=String(b.name||"").trim().slice(0,40);if(!nm)return J({err:"Enter your name"});const salt=crypto.randomBytes(16).toString("hex");
+u={id:crypto.randomBytes(5).toString("hex"),name:nm,email:em,salt,ph:hp(pw,salt),role:first?"owner":"member",plan:first?"pro":"free",end:null,status:"active",vehicle:"sedan",color:COL[n%8],share:true};DB.users[u.id]=u;await save()}
+return J({token:sig(u.id)})}
+const t=String(b.tok||""),u0=DB.users[t.split(".")[0]];let me=null;
+if(u0&&u0.status==="active"&&eq(sig(u0.id),t))me=u0;
+if(!me)return J({err:"Please sign in again"},401);
+if(b.a==="sync"){const l=b.loc;
+if(me.share&&l&&Number.isFinite(l.lat)&&Number.isFinite(l.lng)&&Math.abs(l.lat)<=90&&Math.abs(l.lng)<=180)await S.setJSON("l-"+me.id,{lat:l.lat,lng:l.lng,v:Math.max(0,+l.v||0),h:Number.isFinite(l.h)?l.h:null,t:now});
+const st=me.role!=="member",act=Object.values(DB.users).filter(x=>x.status==="active");
+const vis=act.filter(x=>x.share||x.id===me.id).sort((a,c)=>(c.id===me.id)-(a.id===me.id)).slice(0,CAP[me.plan]);
+const locs={};await Promise.all(vis.map(async x=>{const v=await S.get("l-"+x.id,{type:"json"});if(v)locs[x.id]=v}));
+const pub=x=>({id:x.id,name:x.name,role:x.role,plan:x.plan,end:x.end,status:x.status,vehicle:x.vehicle,color:x.color,share:x.share,...(st?{email:x.email}:{})});
+return J({me:me.id,circle:DB.circle,banner:DB.banner,code:st?DB.code:undefined,users:(st?Object.values(DB.users):act).map(pub),locs})}
+if(b.a==="profile"){if(typeof b.name==="string"&&b.name.trim())me.name=b.name.trim().slice(0,40);
+if(VEH.includes(b.vehicle))me.vehicle=b.vehicle;if(/^#[0-9a-f]{6}$/i.test(b.color||""))me.color=b.color;
+if(typeof b.share==="boolean"){me.share=b.share;if(!b.share)await S.delete("l-"+me.id)}
+await save();return J({ok:1})}
+if(b.a==="admin"){if(me.role==="member")return J({err:"Admins only"},403);const t=DB.users[b.id],own=me.role==="owner",days=864e5*Math.min(3650,+b.days||30);
+switch(b.op){
+case"plan":if(!t||!CAP[b.plan]||(t.role==="owner"&&!own))return J({err:"Not allowed"},403);t.plan=b.plan;t.end=b.plan==="free"||t.role==="owner"?null:now+days;break;
+case"extend":if(!t||(t.role==="owner"&&!own))return J({err:"Not allowed"},403);if(t.plan==="free")t.plan="plus";t.end=Math.max(t.end||0,now)+days;break;
+case"status":if(!t||t.role==="owner"||t.id===me.id||!["active","suspended"].includes(b.status))return J({err:"Not allowed"},403);t.status=b.status;if(b.status!=="active")await S.delete("l-"+t.id);break;
+case"remove":if(!t||t.role==="owner"||t.id===me.id)return J({err:"Not allowed"},403);delete DB.users[t.id];await S.delete("l-"+t.id);break;
+case"role":if(!own||!t||t.role==="owner"||!["admin","member"].includes(b.role))return J({err:"Only the owner can change roles"},403);t.role=b.role;break;
+case"banner":DB.banner={id:rc(),text:String(b.text||"").slice(0,200)};break;
+case"circle":DB.circle=String(b.name||"").slice(0,40)||"My Convoy";break;
+case"code":DB.code=rc();break;
+default:return J({err:"Unknown action"})}
+await save();return J({ok:1})}
+return J({err:"Unknown request"},404)};
+export const config={path:"/api"};
