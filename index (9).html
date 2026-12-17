@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Convoy</title>
+<meta name="claude:search" content="Convoy is a family and crew location-sharing app. Members show on a live map, as car icons while driving and dots when parked. Owners manage memberships, plans and users from an admin console with commands. Similar to Life360 or Find My. Everything is saved on this device.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<style>
+:root{--bg:#0e0c22;--cd:#1a1740;--tx:#f1efff;--mu:#a49fd0;--ln:#2d2a5c;--ac:#8d6bff;--ok:#16a34a;--bad:#e5484d;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+main{flex:1;position:relative;min-height:0}section{position:absolute;inset:0;display:none}section.on{display:block}
+.pg{overflow:auto;padding:16px;-webkit-overflow-scrolling:touch}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+nav{display:flex;background:var(--cd);border-top:1px solid var(--ln)}
+nav button{flex:1;border:0;background:none;color:var(--mu);padding:8px 0 6px;font:inherit;font-size:11px}nav button b{display:block;font-size:19px;font-weight:400}nav .on{color:var(--ac)}
+.top{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;background:var(--cd);border-radius:14px;padding:8px 12px;box-shadow:0 2px 12px #0003}
+.top b{flex:1}.seg{position:absolute;left:50%;top:62px;transform:translateX(-50%);display:flex;background:var(--cd);border-radius:99px;padding:3px;box-shadow:0 2px 10px #0003}.seg button{border:0;background:none;color:var(--tx);padding:6px 16px;border-radius:99px;font-weight:600;font-size:13px}.seg .on{background:var(--ac);color:#fff}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;margin-top:8px}.mc{flex:none;min-width:96px;background:var(--cd);border-radius:16px;padding:10px;box-shadow:0 2px 10px #0003;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mc.on{outline:2px solid var(--ac)}.mc small{font-size:11px}
+.ctl{position:absolute;right:10px;top:64px;display:flex;flex-direction:column;gap:8px}
+.ctl button{width:42px;height:42px;border-radius:12px;border:0;background:var(--cd);color:var(--tx);font-size:18px;box-shadow:0 2px 8px #0003}
+#card{position:absolute;left:10px;right:10px;bottom:10px}
+.cd{background:var(--cd);border-radius:16px;padding:14px;box-shadow:0 4px 18px #0004}
+.box{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--ln)}.row:last-child{border:0}.g{flex:1;min-width:0}
+.av{width:38px;height:38px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none;font-style:normal}
+small,.mu{color:var(--mu)}.pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--ln);margin-left:4px}.pill.ac{background:var(--ac);color:#fff}.pill.bad{background:var(--bad);color:#fff}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+.b{border:0;background:var(--ac);color:var(--on,#fff);border-radius:10px;padding:8px 14px}.b.s{background:var(--ln);color:var(--tx)}.b.d{background:var(--bad)}
+input[type=text],input[type=email],input[type=password],select,textarea{font-size:16px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg)}
+.c2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.c2 select{width:auto;padding:6px}.c2 button{padding:6px 10px;border-radius:8px;border:0;background:var(--ln)}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.gr div{background:var(--cd);border:1px solid var(--ln);border-radius:12px;padding:10px;text-align:center}.gr b{display:block;font-size:20px}
+h2{margin:4px 0 12px;font-size:22px}h3{margin:0 0 8px;font-size:16px}
+.pl{border:2px solid var(--ln)}.pl.cur{border-color:var(--ac)}.pl ul{margin:8px 0;padding-left:18px}.pr{font-size:24px;font-weight:700}
+#co{background:#0b0f14;color:#9ef0b0;font:12px/1.5 ui-monospace,Menlo,monospace;border-radius:10px;padding:10px;max-height:170px;overflow:auto;white-space:pre-wrap;margin-bottom:8px}
+#auth{position:fixed;inset:0;z-index:9;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}#auth>div{width:100%;max-width:380px}
+#bn{display:none;background:var(--ac);color:#fff;padding:8px 14px;align-items:center;gap:10px}#bn span{flex:1}#bn button{background:#fff3;color:#fff;border:0;border-radius:8px;padding:4px 10px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111c;color:#fff;padding:8px 14px;border-radius:99px;display:none;z-index:20;max-width:90%;text-align:center}
+.sw{display:flex;gap:8px;flex-wrap:wrap}.sw i{width:30px;height:30px;border-radius:50%;border:3px solid transparent}.sw i.on{border-color:var(--tx)}
+label{display:block;margin:10px 0 4px;color:var(--mu);font-size:13px}
+#mapgl{position:absolute;inset:0;display:none}
+.mk{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.bb{display:flex;gap:8px;align-items:center;background:var(--cd);border:1px solid #ffffff26;border-radius:18px;padding:6px 12px 6px 6px;box-shadow:0 6px 18px #0009;color:#f1efff}
+.ab{width:34px;height:34px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-style:normal;flex:none}
+.bt{display:flex;flex-direction:column;line-height:1.15;min-width:70px}.bt b{font-size:13px}.bt small{font-size:10px;color:var(--mu)}.bs{font-size:11px;margin-top:2px;white-space:nowrap}.bs em{font-style:normal;background:var(--ac);color:var(--on,#fff);border-radius:8px;padding:0 6px;font-weight:700;margin-right:5px}
+.pt{width:0;height:0;border:7px solid transparent;border-top-color:var(--cd);margin-top:-1px}.mk.on .bb{outline:2px solid var(--ac)}
+.maplibregl-ctrl-top-left{top:96px}
+
+.top{background:none!important;box-shadow:none!important;padding:0!important}.top .ab{width:42px;height:42px;cursor:pointer}
+.pl2{border:0;background:var(--cd);color:var(--tx);border-radius:99px;padding:10px 14px;font-weight:600;box-shadow:0 3px 12px #0006}.sq{margin-left:auto;width:42px;height:42px;padding:0;font-size:18px}.fp{display:block;margin:8px auto 0}
+.lm{position:absolute;right:60px;top:58px;display:none;flex-direction:column;background:var(--cd);border-radius:14px;padding:4px;box-shadow:0 4px 16px #0008}.lm.on{display:flex}.lm button{border:0;background:none;color:var(--tx);padding:10px 18px;border-radius:10px;text-align:left}.lm .on{background:var(--ac);color:var(--on,#fff)}
+#nb{position:absolute;left:10px;right:10px;top:10px;display:none;align-items:center;gap:14px;background:var(--bg);border-radius:18px;padding:12px 16px;box-shadow:0 6px 20px #0009}#nb span{font-size:38px;line-height:1;color:var(--ac)}#nb b{font-size:26px}#nb div span{font-size:15px;color:var(--tx)}
+#ns{position:absolute;left:10px;right:10px;bottom:10px;display:none}.nsx{display:flex;align-items:center;gap:10px}.nsx>div{flex:1}.nsx b{font-size:18px}.hid{display:none!important}
+#hp{position:fixed;inset:0;z-index:30;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px}#hp>div{background:var(--cd);border-radius:18px;padding:18px;max-width:360px;font-size:14px}
+</style></head><body>
+<div id="auth"></div><div id="bn"></div>
+<main>
+<section id="v-map"><canvas id="cv"></canvas><div id="mapgl"></div><div class="top" id="top"></div>
+<div class="ctl"><button onclick="GLON&&GL.easeTo({bearing:0})">🧭</button><button onclick="tilt()" style="font-size:13px;font-weight:700">3D</button><button onclick="locate()">➤</button></div><div id="lm" class="lm"></div><button id="lc" class="pl2" onclick="LS==='denied'?locHelp():gps(1)" style="position:absolute;left:50%;top:62px;transform:translateX(-50%);display:none"></button><div id="nb"></div><div id="card"></div><div id="ns"></div></section>
+<section id="v-people" class="pg"></section><section id="v-plans" class="pg"></section><section id="v-admin" class="pg"></section><section id="v-gps" class="pg"></section><section id="v-me" class="pg"></section>
+</main><nav id="nav"></nav><div id="toast"></div>
+<script>
+"use strict";
+const KEY="convoy.v2",B=120,DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+const PLANS={free:{n:"Free",p:0,cap:4,sat:0,car:0,trail:0,f:["Up to 4 people on your map","Street map","3D cars"]},
+plus:{n:"Plus",p:4.99,cap:12,sat:1,car:1,trail:0,f:["Up to 12 people","Satellite view"]},
+pro:{n:"Pro",p:9.99,cap:99,sat:1,car:1,trail:1,f:["Unlimited people","Everything in Plus","Route trails for every member"]}};
+const COLORS=["#e11d48","#2563eb","#16a34a","#f59e0b","#7c3aed","#0891b2","#ea580c","#475569"];
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+let LS="off",NAV={route:null,active:false,free:false,idx:0,mute:false,off:0,rr:0,said:-1},GT=0,GR=[],SL=[],SO=false,LH=null,DS={},GL=null,GLON=false,GS=false,MK={},DP={},CC={},SK="",SRV=false,TOK="",REM={},SEEN="",LOC=null,D,S={},G=null,ORG={lat:36.1627,lng:-86.7816},SH={x:0,y:0},fix=0,tileFail=false,tErr=0,TL=0,TC=new Map(),gpsOn=false,tab="map",sel=null,follow=false,q="",aq="",con=["Type help for commands."],hits=[];
+const cam={x:0,y:0,z:1.4},cv=$("#cv"),c=cv.getContext("2d"),dpr=window.devicePixelRatio||1;
+const mkU=(n,e,p,v,col,b)=>({id:uid(),name:n,email:e,role:"member",plan:p,end:p==="free"?null:Date.now()+864e5*(10+Math.floor(Math.random()*40)),status:"active",vehicle:v,color:col,share:true,bat:b,demo:true});
+function seed(){return{me:null,circle:"My Convoy",layer:"street",banner:null,users:[mkU("Maya Chen","maya@demo.convoy","plus","suv","#e11d48",82),mkU("Dre Walker","dre@demo.convoy","pro","truck","#2563eb",64),mkU("Sofia Reyes","sofia@demo.convoy","free","sedan","#16a34a",41),mkU("Jay Park","jay@demo.convoy","plus","sport","#f59e0b",90),mkU("Nina Okafor","nina@demo.convoy","free","sedan","#7c3aed",27)]}}
+function load(){try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}if(!D||!Array.isArray(D.users))D=seed()}
+function save(){if(SRV)return;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+const me=()=>D.users.find(u=>u.id===D.me),staff=()=>D.me&&["owner","admin"].includes(me().role),plan=()=>PLANS[D.me?me().plan:"free"];
+function norm(){let ch=0;D.users.forEach(u=>{if(u.end&&u.end<Date.now()){u.plan="free";u.end=null;ch=1}});if(ch)save()}
+const left=u=>u.end?Math.max(0,Math.ceil((u.end-Date.now())/864e5))+" days left":(u.plan==="free"?"No plan":"No expiry");
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
+/* ---------- simulation ---------- */
+function mkc(){const d=Math.floor(Math.random()*4),n=Math.floor(Math.random()*9)-4,m=(Math.random()-.5)*8*B,k={d,v:9+Math.random()*9,park:Math.random()<.3,t:3+Math.random()*15,h:[]};if(d%2===0){k.x=m;k.y=n*B}else{k.x=n*B;k.y=m}k.ang=Math.atan2(-DIRS[d][1],DIRS[d][0]);if(k.park)k.v=0;k.x+=SH.x;k.y+=SH.y;return k}
+function step(k,dt){if(k.park){k.t-=dt;if(k.t<=0){k.park=false;k.v=9+Math.random()*9}return}
+const[dx,dy]=DIRS[k.d],a=dx?"x":"y",p0=k[a];k[a]+=(dx||dy)*k.v*dt;const l0=Math.floor(p0/B),l1=Math.floor(k[a]/B);
+if(l0!==l1){const r=Math.random();k[a]=Math.max(l0,l1)*B;if(Math.abs(k.x-SH.x)>7*B||Math.abs(k.y-SH.y)>7*B)k.d=(k.d+2)%4;else if(r<.07){k.park=true;k.v=0;k.t=5+Math.random()*20}else if(r<.4)k.d=(k.d+(Math.random()<.5?1:3))%4}
+let df=Math.atan2(-DIRS[k.d][1],DIRS[k.d][0])-k.ang;df=Math.atan2(Math.sin(df),Math.cos(df));k.ang+=df*Math.min(1,dt*6)}
+function pos(u){if(u.id===D.me&&G&&u.share)return{x:G.x,y:G.y,v:G.v,park:G.v<1,ang:G.h!=null&&!isNaN(G.h)?(90-G.h)*Math.PI/180:0};if(SRV){const r=REM[u.id];return r&&(u.always!==false||Date.now()-r.t<6e5)?r:null}const s=S[u.id];return s?{x:s.x,y:s.y,v:s.v,park:s.park,ang:s.ang}:null}
+let gpsId=null;
+function gps(tap){if(tap)TAPT=Date.now();if(!navigator.geolocation){LS="none";LE="This browser has no location support";locHelp();return}if(gpsId!==null&&!tap)return;LS=G?"ok":"wait";
+const ok=p=>{const k=p.coords;if(!fix&&SRV)ORG={lat:k.latitude,lng:k.longitude};G={x:(k.longitude-ORG.lng)*111320*Math.cos(ORG.lat*Math.PI/180),y:(k.latitude-ORG.lat)*110540,v:k.speed||0,h:(k.heading!=null&&!isNaN(k.heading)?(LH=k.heading):LH)};LOC={lat:k.latitude,lng:k.longitude,v:k.speed||0,h:G.h};LS="ok";
+if(!fix){fix=1;if(!SRV){SH={x:Math.round(G.x/B)*B,y:Math.round(G.y/B)*B};for(const i in S){S[i].x+=SH.x;S[i].y+=SH.y;S[i].h=[]}}cam.x=G.x;cam.y=G.y;if(GLON)GL.jumpTo({center:ll(G.x,G.y)});if(SRV)sync()}locChip()},
+er=e=>{LE=e.message||"Location error";if(e.code===1)LS="denied";else if(LS!=="ok")LS="wait";if(e.code===1||Date.now()-TAPT<2e4)locHelp();locChip()};
+locChip();if(tap)navigator.geolocation.getCurrentPosition(ok,er,{enableHighAccuracy:true,timeout:15000});
+if(gpsId===null)gpsId=navigator.geolocation.watchPosition(ok,er,{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}
+function locChip(){const e=$("#lc");if(!e)return;const on=D&&D.me&&me()&&me().share&&LS!=="ok"&&tab==="map"&&!NAV.route;e.style.display=on?"block":"none";e.textContent=LS==="denied"?"📍 Location blocked — tap for help":LE&&LS!=="ok"?"📍 "+LE.slice(0,36)+" — tap to retry":"📍 Tap to enable location"}
+function vis(){const l=D.users.filter(u=>u.status==="active"&&(u.share||u.id===D.me)).sort((a,b)=>(b.id===D.me)-(a.id===D.me));const n=plan().cap;return{show:l.slice(0,n),locked:l.slice(n)}}
+function stat(u){const p=pos(u);if(u.id===D.me&&!u.share)return"Sharing paused";if(!p)return"Offline";if(SRV&&p.t&&u.id!==D.me&&Date.now()-p.t>12e4)return"Last seen "+ftm((Date.now()-p.t)/1e3)+" ago";return p.park?"Parked":p.v>1?"Driving · "+Math.round(p.v*2.237)+" mph":"Stopped"}
+/* ---------- map drawing ---------- */
+const hs=(i,j,k)=>{let h=(i*374761393+j*668265263+k*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
+const rr=(x,a,b,w,h,r)=>{x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h)};
+const CARS={tesla3:{n:"Tesla Model 3",L:36,W:16,g:"glass"},camry:{n:"Toyota Camry",L:37,W:16.5},civic:{n:"Honda Civic",L:34,W:16},charger:{n:"Dodge Charger",L:39,W:17,g:"stripe"},m3:{n:"BMW M3",L:36,W:16.5},corvette:{n:"Chevrolet Corvette",L:38,W:18,g:"stripe"},p911:{n:"Porsche 911",L:34,W:17,g:"round"},f150:{n:"Ford F-150",L:46,W:19,g:"truck"},wrangler:{n:"Jeep Wrangler",L:34,W:19,g:"jeep"},gclass:{n:"Mercedes G-Class",L:36,W:19,g:"boxy"},explorer:{n:"Ford Explorer",L:38,W:19,g:"suv"},rav4:{n:"Toyota RAV4",L:36,W:18,g:"suv"},modely:{n:"Tesla Model Y",L:37,W:17.5,g:"glass"},cybertruck:{n:"Tesla Cybertruck",L:45,W:20,g:"cyber"},mustang:{n:"Ford Mustang",L:37,W:17,g:"stripe"},challenger:{n:"Dodge Challenger",L:39,W:17.5,g:"stripe"},huracan:{n:"Lamborghini Huracán",L:36,W:18,g:"wedge"},ferrari:{n:"Ferrari 488",L:36,W:17.5,g:"wedge"},gtr:{n:"Nissan GT-R",L:37,W:17},mx5:{n:"Mazda MX-5",L:32,W:15.5,g:"road"},silverado:{n:"Chevrolet Silverado",L:48,W:19.5,g:"truck"},ram:{n:"Ram 1500",L:48,W:19.5,g:"truck"},tacoma:{n:"Toyota Tacoma",L:42,W:18,g:"truck"},bronco:{n:"Ford Bronco",L:36,W:19.5,g:"jeep"},landcruiser:{n:"Toyota Land Cruiser",L:39,W:19,g:"boxy"},range:{n:"Range Rover",L:39,W:19,g:"boxy"},tahoe:{n:"Chevrolet Tahoe",L:44,W:20,g:"suv"},escalade:{n:"Cadillac Escalade",L:45,W:20,g:"suv"},crv:{n:"Honda CR-V",L:36,W:18,g:"suv"},gcherokee:{n:"Jeep Grand Cherokee",L:38,W:19,g:"suv"},elantra:{n:"Hyundai Elantra",L:36,W:16},accord:{n:"Honda Accord",L:38,W:16.5},wrx:{n:"Subaru WRX",L:36,W:16.5},beetle:{n:"Volkswagen Beetle",L:30,W:16,g:"round"},mini:{n:"Mini Cooper",L:27,W:15,g:"round"}},LEG={sedan:"camry",suv:"explorer",truck:"f150",sport:"corvette"},cm=k=>CARS[k]||CARS[LEG[k]]||CARS.camry;
+function car(x,a,b,ang,col,key){const m=cm(key),L=m.L,W=m.W,g=m.g,gl="rgba(25,35,50,.85)";x.save();x.translate(a,b);x.rotate(ang);
+x.shadowColor="rgba(0,0,0,.4)";x.shadowBlur=7;x.fillStyle=col;if(g==="wedge"||g==="cyber"){x.beginPath();const n=g==="wedge"?.28:.12;x.moveTo(-L/2,-W/2);x.lineTo(L*.2,-W/2);x.lineTo(L/2,-W*n);x.lineTo(L/2,W*n);x.lineTo(L*.2,W/2);x.lineTo(-L/2,W/2);x.closePath()}else rr(x,-L/2,-W/2,L,W,g==="jeep"||g==="boxy"?3:g==="round"||g==="road"?8:5);x.fill();x.shadowBlur=0;x.fillStyle=gl;
+if(g==="truck"){rr(x,-L*.04,-W/2+3,L*.2,W-6,3);x.fill();x.fillStyle="rgba(0,0,0,.28)";x.fillRect(-L/2+2,-W/2+2,L*.4,W-4);x.fillStyle="rgba(255,255,255,.3)";x.fillRect(-L/2+4,-W/2+4,L*.36,1.5);x.fillRect(-L/2+4,W/2-5.5,L*.36,1.5)}
+else if(g==="jeep"||g==="boxy"){rr(x,-L*.02,-W/2+2.5,L*.2,W-5,2);x.fill();x.fillStyle="rgba(0,0,0,.22)";x.fillRect(-L*.42,-W/2+2.5,L*.38,W-5);if(g==="jeep"){x.beginPath();x.arc(-L/2-2,0,4.5,0,7);x.fillStyle="#1d1d1f";x.fill()}else{x.fillStyle="rgba(255,255,255,.35)";x.fillRect(-L*.4,-W/2+4,1.5,W-8);x.fillRect(-L*.1,-W/2+4,1.5,W-8)}}
+else if(g==="wedge"){rr(x,-L*.1,-W/2+3,L*.24,W-6,4);x.fill();x.fillStyle="rgba(0,0,0,.35)";x.fillRect(-L*.46,-W/2+3,L*.3,W-6)}else if(g==="cyber"){rr(x,-L*.3,-W/2+2.5,L*.55,W-5,2);x.fill()}else if(g==="road"){x.fillStyle="rgba(0,0,0,.45)";rr(x,-L*.25,-W/2+3,L*.16,W-6,2);x.fill();rr(x,-L*.02,-W/2+3,L*.1,W-6,2);x.fill()}else if(g==="glass"){rr(x,-L*.3,-W/2+2,L*.5,W-4,5);x.fill()}
+else if(g==="suv"){rr(x,-L*.04,-W/2+2.5,L*.22,W-5,3);x.fill();rr(x,-L*.4,-W/2+3,L*.3,W-6,2);x.fill();x.fillStyle="rgba(255,255,255,.35)";x.fillRect(-L*.38,-W/2+4,L*.34,1.3);x.fillRect(-L*.38,W/2-5.3,L*.34,1.3)}
+else{rr(x,-L*.06,-W/2+2.5,L*.26,W-5,3);x.fill();rr(x,-L*.36,-W/2+3,L*.2,W-6,2);x.fill()}
+if(g==="stripe"){x.fillStyle="rgba(255,255,255,.7)";x.fillRect(L*.05,-3.2,L*.45,1.6);x.fillRect(L*.05,1.6,L*.45,1.6)}
+x.fillStyle="#fff7c2";if(g==="jeep"||g==="round"){x.beginPath();x.arc(L/2-2,-W/2+3.5,2.2,0,7);x.arc(L/2-2,W/2-3.5,2.2,0,7);x.fill()}else{x.fillRect(L/2-3,-W/2+1.5,3,3);x.fillRect(L/2-3,W/2-4.5,3,3)}
+x.fillStyle="#ff3b30";x.fillRect(-L/2,-W/2+1.5,2,3);x.fillRect(-L/2,W/2-4.5,2,3);x.restore()}
+const mx=g=>(g-ORG.lng)*111320*Math.cos(ORG.lat*Math.PI/180),my=a=>(a-ORG.lat)*110540,gx=x=>ORG.lng+x/(111320*Math.cos(ORG.lat*Math.PI/180)),gy=y=>ORG.lat+y/110540;
+const tX=g=>(g+180)/360,tY=a=>{const r=a*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2},uX=u=>u*360-180,uY=v=>Math.atan(Math.sinh(Math.PI*(1-2*v)))*180/Math.PI;
+function drawTiles(X,Y,W,H,sat){const s=cam.z,z=cl(Math.round(Math.log2(126800*s)),3,19),n=2**z,
+xa=tX(gx(cam.x-W/2/s))*n,xb=tX(gx(cam.x+W/2/s))*n,ya=tY(gy(cam.y+H/2/s))*n,yb=tY(gy(cam.y-H/2/s))*n;if(xb-xa>9||yb-ya>9)return;
+for(let a=Math.floor(xa);a<=Math.floor(xb);a++)for(let b=Math.floor(ya);b<=Math.floor(yb);b++){if(b<0||b>=n)continue;const aa=((a%n)+n)%n,key=(sat?"s":"m")+z+"/"+aa+"/"+b;let im=TC.get(key);
+if(!im){if(TC.size>300)TC.clear();im=new Image();im.onload=()=>{im.ok=1;TL++};im.onerror=()=>{if(++tErr>=8&&!TL)tileFail=true};
+im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/${sat?"World_Imagery":"World_Street_Map"}/MapServer/tile/${z}/${b}/${aa}`;TC.set(key,im)}
+if(im.ok){const x0=X(mx(uX(a/n))),x1=X(mx(uX((a+1)/n))),y0=Y(my(uY(b/n))),y1=Y(my(uY((b+1)/n)));c.drawImage(im,x0,y0,x1-x0+1,y1-y0+1)}}}
+function draw(){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!D.me)return;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+c.setTransform(dpr,0,0,dpr,0,0);const pl=plan(),sat=D.layer==="sat"&&pl.sat,s=cam.z;
+const X=x=>(x-cam.x)*s+W/2,Y=y=>H/2-(y-cam.y)*s;c.fillStyle=sat?"#2b3526":"#eceee8";c.fillRect(0,0,W,H);
+const tl=!tileFail;if(tl)drawTiles(X,Y,W,H,sat);else{const i0=Math.floor((cam.x-W/2/s)/B)-1,i1=Math.ceil((cam.x+W/2/s)/B)+1,j0=Math.floor((cam.y-H/2/s)/B)-1,j1=Math.ceil((cam.y+H/2/s)/B)+1;
+for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const wt=hs(i>>2,j>>2,7)<.1,pk=hs(i,j,3)<.09,r=hs(i,j,1);
+c.fillStyle=wt?(sat?"#16394f":"#b9d6ec"):pk?(sat?"#27441f":"#cde6c2"):sat?(r<.5?"#3a4430":"#463f33"):"#eceee8";c.fillRect(X(i*B),Y((j+1)*B),B*s+1,B*s+1);
+if(!wt&&!pk&&s>.6)for(let a=0;a<2;a++)for(let b=0;b<2;b++){const h=hs(i,j,10+a*2+b);if(h<.8){c.fillStyle=sat?(h<.4?"#6b655a":"#80796c"):"#dcdfd8";c.fillRect(X(i*B+14+a*52),Y(j*B+14+b*52+40),(34+h*8)*s,(34+h*8)*s)}}}
+const mj=i=>((i%5)+5)%5===0;
+for(let ps=0;ps<2;ps++){c.beginPath();for(let i=i0;i<=i1;i++)if(mj(i)===!!ps){c.moveTo(X(i*B),0);c.lineTo(X(i*B),H)}for(let j=j0;j<=j1;j++)if(mj(j)===!!ps){c.moveTo(0,Y(j*B));c.lineTo(W,Y(j*B))}
+const w=Math.max(1.5,(ps?17:10)*s);c.lineWidth=w+3;c.strokeStyle=sat?(ps?"#26282b":"#2a2c2f"):(ps?"#e3c987":"#d7dadf");c.stroke();c.lineWidth=w;c.strokeStyle=sat?(ps?"#7d8085":"#5a5d61"):(ps?"#fdeeb8":"#ffffff");c.stroke()}
+}const t=performance.now()/1e3;hits=[];const L=vis().show;
+if(pl.trail)for(const u of L){const k=S[u.id];if(!k||k.h.length<2)continue;c.beginPath();k.h.forEach((p,n)=>n?c.lineTo(X(p.x),Y(p.y)):c.moveTo(X(p.x),Y(p.y)));c.strokeStyle=u.color;c.globalAlpha=.55;c.lineWidth=4;c.lineJoin="round";c.stroke();c.globalAlpha=1}
+for(const u of L){const p=pos(u);if(!p)continue;const x=X(p.x),y=Y(p.y);if(x<-60||y<-60||x>W+60||y>H+60)continue;const dr=!p.park&&p.v>1,cr=dr&&pl.car;hits.push({id:u.id,x,y});
+c.globalAlpha=u.id===D.me&&!u.share?.5:1;
+if(sel===u.id){c.beginPath();c.arc(x,y,32,0,7);c.fillStyle="rgba(109,61,245,.22)";c.fill()}
+if(cr)car(c,x,y,p.ang,u.color,u.vehicle);else{c.shadowColor="rgba(0,0,0,.35)";c.shadowBlur=8;c.beginPath();c.arc(x,y,19,0,7);c.fillStyle="#fff";c.fill();c.shadowBlur=0;c.beginPath();c.arc(x,y,16,0,7);c.fillStyle=u.color;c.fill();c.fillStyle="#fff";c.font="700 15px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText(u.name[0],x,y+1)}
+if(dr){const tx=Math.round(p.v*2.237)+" mph",up=cr?24:28;c.font="700 11px system-ui";const w=c.measureText(tx).width+14;c.fillStyle="#6d3df5";rr(c,x-w/2,y-up-14,w,18,9);c.fill();c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";c.fillText(tx,x,y-up-5)}
+c.font="600 11px system-ui";c.textAlign="center";c.textBaseline="top";const nm=u.id===D.me?"You":u.name.split(" ")[0],tw=c.measureText(nm).width+12,oy=cr?20:23;c.fillStyle="rgba(255,255,255,.95)";rr(c,x-tw/2,y+oy,tw,17,8);c.fill();c.fillStyle="#14181f";c.fillText(nm,x,y+oy+3);c.globalAlpha=1}
+if(tl){c.font="10px system-ui";c.textAlign="left";c.textBaseline="top";c.fillStyle=sat?"#fff":"#444";c.fillText(sat?"© Esri, Maxar, Earthstar":"© Esri, HERE, Garmin, OpenStreetMap",8,102)}}
+/* ---------- map controls ---------- */
+function zoom(f){if(GLON)return GL.zoomTo(GL.getZoom()+Math.log2(f),{duration:250});cam.z=cl(cam.z*f,.25,6)}
+function fly(p,z){if(GLON)GL.flyTo({center:ll(p.x,p.y),zoom:z||17,duration:1100,pitch:Math.max(GL.getPitch(),45)});else{cam.x=p.x;cam.y=p.y}}
+function tilt(){if(GLON)GL.easeTo({pitch:GL.getPitch()>10?0:60,duration:800})}
+function locate(){const p=pos(me());if(p){fly(p);cam.x=p.x;cam.y=p.y;follow=false}}
+function setLayer(v){if(v==="sat"&&!plan().sat)return toast("Satellite view is a Plus feature — see Plans");D.layer=v;tileFail=false;tErr=0;save();try{localStorage.setItem("convoy.lay3",v)}catch(e){}$("#lm").classList.remove("on");rLm()}
+const P=new Map();let dn=null;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.offsetX,y:e.offsetY});dn={t:Date.now(),m:0};follow=false});
+cv.addEventListener("pointermove",e=>{const p=P.get(e.pointerId);if(!p)return;const nx=e.offsetX,ny=e.offsetY;
+if(P.size===2){const o=[...P.entries()].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(nx-o.x,ny-o.y);if(d0>0)zoom(d1/d0)}else{cam.x-=(nx-p.x)/cam.z;cam.y+=(ny-p.y)/cam.z}
+if(dn)dn.m+=Math.abs(nx-p.x)+Math.abs(ny-p.y);p.x=nx;p.y=ny});
+cv.addEventListener("pointerup",e=>{P.delete(e.pointerId);if(dn&&dn.m<8&&Date.now()-dn.t<500&&!P.size)tap(e.offsetX,e.offsetY);if(!P.size)dn=null});
+cv.addEventListener("pointercancel",e=>P.delete(e.pointerId));
+cv.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?1.15:.87)},{passive:false});
+function tap(x,y){let b=null,bd=34;for(const h of hits){const d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;b=h}}sel=b?b.id:null;if(!sel)follow=false;rCard()}
+/* ---------- views ---------- */
+const av=u=>`<i class="av" style="background:${u.color}">${esc(u.name[0])}</i>`,bdg=u=>`<span class="pill ${u.plan!=="free"?"ac":""}">${PLANS[u.plan].n}</span>`;
+function rTop(){const m=me();$("#top").innerHTML=`<i class="ab" style="background:${m.color}" onclick="go('me')">${esc(m.name[0])}</i><button class="pl2" onclick="setShare(${!m.share})">${m.share?"👁 Visible":"🙈 Hidden"}</button><button class="pl2" onclick="go('gps');setTimeout(()=>{const q=$('#gq');q&&q.focus()},80)">🔍 Search</button><button class="pl2 sq" onclick="$('#lm').classList.toggle('on')">◩</button>`;rLm();locChip()}
+function rLm(){$("#lm").innerHTML=[["dark","Dark"],["street","Light"],["sat","Satellite"+(plan().sat?"":" 🔒")]].map(a=>`<button class="${(D.layer||"dark")===a[0]?"on":""}" onclick="setLayer('${a[0]}')">${a[1]}</button>`).join("")}
+function prof(o){Object.assign(me(),o);if(SRV)api("profile",o).then(sync);else save()}
+function setShare(v){prof({share:v});if(v)gps();rTop();if(tab==="me")rMe()}
+function pickM(id){sel=sel===id?null:id;follow=false;if(sel)locate2(sel);else rCard()}
+function rCard(){const el=$("#card"),u=sel&&D.users.find(x=>x.id===sel);if(sel&&!u)sel=null;
+const dt=u?`<div class="cd"><div class="row" style="border:0;padding:0">${av(u)}<div class="g"><b>${esc(u.id===D.me?"You":u.name)}</b>${bdg(u)}<br><span class="mu" data-s="${u.id}">${stat(u)}</span><br><small>${u.bat?"🔋 "+u.bat+"% · ":""}${esc(cm(u.vehicle).n)}</small></div></div><div class="c2"><button class="b" onclick="follow=!follow;rCard()">${follow?"Following ✓":"Follow"}</button><button class="b s" onclick="sel=null;follow=false;rCard()">Close</button></div></div>`:"";
+el.innerHTML=dt+`<button class="pl2 fp" onclick="SO=!SO;rCard()">${SO?"▾":"▴"} Friends</button>`+(!SO?"":`<div class="strip">${vis().show.map(m=>`<div class="mc ${m.id===sel?"on":""}" onclick="pickM('${m.id}')">${av(m)}<b>${esc(m.id===D.me?"You":m.name.split(" ")[0])}</b><small data-s="${m.id}">${stat(m)}</small></div>`).join("")}</div>`);const on=el.querySelector(".mc.on");const sr=el.querySelector(".strip");if(on&&sr)sr.scrollLeft=on.offsetLeft-sr.clientWidth/2+on.offsetWidth/2}
+function rNav(){const t=[["map","🗺","Map"],["gps","🧭","GPS"],["people","👥","Friends"],["plans","⭐","Plans"],...(staff()?[["admin","🛡","Admin"]]:[]),["me","👤","Me"]];$("#nav").innerHTML=t.map(a=>`<button class="${tab===a[0]?"on":""}" onclick="go('${a[0]}')"><b>${a[1]}</b>${a[2]}</button>`).join("")}
+function go(t){if(t==="admin"&&!staff())t="map";tab=t;["map","gps","people","plans","admin","me"].forEach(k=>$("#v-"+k).classList.toggle("on",k===t));rNav();({map(){rTop();rCard()},people:rPeople,plans:rPlans,gps:rGps,admin:rAdmin,me:rMe})[t]();rBn();if(GL&&t==="map")setTimeout(()=>GL.resize(),60)}
+function rBn(){const b=$("#bn"),u=D.me&&me();if(u&&D.banner&&SEEN!==D.banner.id){b.style.display="flex";b.innerHTML=`<span>📣 ${esc(D.banner.text)}</span><button onclick="SEEN=D.banner.id;try{localStorage.setItem('convoy.seen',SEEN)}catch(e){}rBn()">Dismiss</button>`}else b.style.display="none"}
+function rPeople(){$("#v-people").innerHTML=`<h2>People</h2><input type="text" placeholder="Search people" value="${esc(q)}" oninput="q=this.value;rPL()" style="margin-bottom:12px"><div class="box" id="pl"></div>`;rPL()}
+function rPL(){const el=$("#pl");if(!el)return;const V=vis(),f=u=>(u.name+u.email).toLowerCase().includes(q.toLowerCase());
+el.innerHTML=V.show.filter(f).map(u=>`<div class="row" onclick="sel='${u.id}';follow=false;go('map');locate2('${u.id}')">${av(u)}<div class="g"><b>${esc(u.id===D.me?"You":u.name)}</b>${bdg(u)}<br><small>${stat(u)}</small></div><small>${u.bat?"🔋"+u.bat+"%":""}</small></div>`).join("")+
+(V.locked.length?`<div class="row"><div class="g mu">🔒 ${V.locked.length} more ${V.locked.length>1?"people are":"person is"} hidden on your plan.<br><a href="#" onclick="go('plans');return false" style="color:var(--ac)">Upgrade to see everyone</a></div></div>`:"")||"<p class=mu>No one found.</p>"}
+function locate2(id){const u=D.users.find(x=>x.id===id),p=u&&pos(u);if(p){fly(p);cam.x=p.x;cam.y=p.y;cam.z=Math.max(cam.z,1.3)}rCard()}
+function rPlans(){const m=me();$("#v-plans").innerHTML=`<h2>Plans</h2>`+Object.keys(PLANS).map(k=>{const p=PLANS[k];return`<div class="box pl ${m.plan===k?"cur":""}"><h3>${p.n} ${m.plan===k?'<span class="pill ac">Current</span>':""}</h3><div class="pr">${p.p?"$"+p.p+'<small style="font-size:13px;font-weight:400"> /month</small>':"$0"}</div><ul>${p.f.map(x=>`<li>${x}</li>`).join("")}</ul>${m.plan===k?`<small>${left(m)}</small>`:`<button class="b" onclick="pick('${k}')">${k==="free"?"Switch to Free":"Choose "+p.n}</button>`}</div>`}).join("")+`<p class="mu"><small>Demo billing: no payment is taken. Owners can also set anyone’s plan from the Admin tab.</small></p>`}
+function pick(k){if(SRV&&!staff())return toast("Ask your Convoy owner to change your plan");setPlan(D.me,k,30).then(()=>{toast("Switched to "+PLANS[k].n);rPlans();rNav()})}
+function rMe(){const m=me();$("#v-me").innerHTML=`<h2>Me</h2><div class="box"><label style="margin-top:0">Name</label><input type="text" value="${esc(m.name)}" onchange="m_(this.value)"><label>Vehicle</label><select onchange="prof({vehicle:this.value})">${Object.keys(CARS).sort((a,b)=>CARS[a].n.localeCompare(CARS[b].n)).map(k=>`<option value="${k}" ${cm(m.vehicle)===CARS[k]?"selected":""}>${CARS[k].n}</option>`).join("")}</select><label>Colour</label><div class="sw">${COLORS.map(k=>`<i class="${m.color===k?"on":""}" style="background:${k}" onclick="prof({color:'${k}'});rMe()"></i>`).join("")}</div>
+<label>Location sharing</label><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:0"><input type="checkbox" ${m.share?"checked":""} onchange="setShare(this.checked)">Share my location with my Convoy</label></div>
+<div class="box"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:0"><input type="checkbox" ${m.always!==false?"checked":""} onchange="prof({always:this.checked})">Always visible</label><small class="mu">Keep my car on my friends’ maps even when I’m parked or my phone is idle. They’ll see “Last seen” when I’m away.</small></div>
+<div class="box"><h3>Theme color</h3><div class="sw">${["#8d6bff","#3b82f6","#06b6d4","#22c55e","#eab308","#f97316","#ec4899","#ef4444","#e5e7eb"].map(k=>`<i class="${ACC===k?"on":""}" style="background:${k}" onclick="setAcc('${k}')"></i>`).join("")}</div><label>Custom</label><input type="color" value="${ACC}" onchange="setAcc(this.value)" style="width:100%;height:44px;border:0;background:none"></div>
+<div class="box"><b>${esc(m.email)}</b> ${bdg(m)}<span class="pill">${m.role}</span><br><small>${left(m)} · ${SRV?"☁️ synced":"📱 this device only"} · ${GLON?"3D map":"flat map"} · ${LS==="ok"?"📍 GPS on":"📍 GPS off"}</small></div>
+<div class="box"><h3>Switch account</h3><small class="mu">Handy for testing on one device.</small>${SRV?"":D.users.filter(u=>!u.demo&&u.status==="active").map(u=>`<div class="row" onclick="sw('${u.id}')">${av(u)}<div class="g"><b>${esc(u.name)}</b><br><small>${esc(u.email)}</small></div></div>`).join("")}<div class="c2"><button class="b s" onclick="so()">Sign out</button></div></div>`}
+function m_(v){v=v.trim();if(v)prof({name:v})}
+function sw(id){D.me=id;save();start()}
+function so(){TOK="";try{localStorage.removeItem("convoy.tok")}catch(e){}D.me=null;save();start()}
+/* ---------- admin ---------- */
+const fu=t=>{t=t.toLowerCase();return D.users.find(u=>u.email===t)||D.users.find(u=>u.email.split("@")[0]===t)||D.users.find(u=>u.name.toLowerCase().startsWith(t))||D.users.find(u=>u.name.toLowerCase().includes(t))};
+function adm(o){if(SRV)return api("admin",o).then(r=>{if(r.err)toast(r.err);return sync().then(()=>{if(tab==="admin")rAL()})});
+const u=o.id&&D.users.find(x=>x.id===o.id);
+if(o.op==="plan"){u.plan=o.plan;u.end=o.plan==="free"||u.role==="owner"?null:Date.now()+864e5*(o.days||30)}
+else if(o.op==="extend"){if(u.plan==="free")u.plan="plus";u.end=Math.max(u.end||0,Date.now())+864e5*(o.days||30)}
+else if(o.op==="status")u.status=o.status;else if(o.op==="role")u.role=o.role;else if(o.op==="remove"){D.users=D.users.filter(x=>x!==u);delete S[u.id]}
+else if(o.op==="banner")D.banner={id:uid(),text:o.text};else if(o.op==="circle")D.circle=o.name;
+save();if(tab==="admin")rAL();return Promise.resolve()}
+function setPlan(id,p,days){return adm({op:"plan",id,plan:p,days})}
+const prot=u=>u.role==="owner"||u.id===D.me;
+function ext(id,d){return adm({op:"extend",id,days:d||30})}
+function sus(id){const u=D.users.find(x=>x.id===id);if(prot(u))return toast("Can’t suspend this account");adm({op:"status",id,status:u.status==="active"?"suspended":"active"})}
+function rem(id){const u=D.users.find(x=>x.id===id);if(prot(u))return toast("Can’t remove this account");adm({op:"remove",id})}
+function rol(id){const u=D.users.find(x=>x.id===id);if(me().role!=="owner"||u.role==="owner")return toast("Only the owner can change roles");adm({op:"role",id,role:u.role==="admin"?"member":"admin"})}
+const inv=()=>`<div class="box"><h3>Invite code</h3><p class="mu">Share this code with the people you want in your Convoy.</p><div class="pr">${esc(D.code||"")}</div><div class="c2"><button class="b s" onclick="adm({op:'code'})">New code</button></div></div>`;
+function rAdmin(){$("#v-admin").innerHTML=`<h2>Admin</h2><div class="gr" id="st"></div>
+<div class="box"><h3>Command console</h3><div id="co"></div><input type="text" id="cmd" placeholder="e.g. plan maya pro 30" autocapitalize="none" autocorrect="off" onkeydown="if(event.key==='Enter'){run(this.value);this.value=''}"></div>
+<div class="box"><h3>Members</h3><input type="text" placeholder="Search by name or email" value="${esc(aq)}" oninput="aq=this.value;rAL()"><div id="al"></div></div>
+${SRV?inv():""}<div class="box" ${SRV?'style="display:none"':""}><h3>Add member</h3><input type="text" id="nn" placeholder="Name" style="margin-bottom:6px"><input type="email" id="ne" placeholder="Email" style="margin-bottom:6px"><select id="np">${Object.keys(PLANS).map(k=>`<option value="${k}">${PLANS[k].n}</option>`).join("")}</select><div class="c2"><button class="b" onclick="addU()">Add</button></div></div>
+<div class="box"><h3>Broadcast</h3><input type="text" id="bt" placeholder="Message to everyone"><div class="c2"><button class="b" onclick="run('broadcast '+$('#bt').value)">Send</button></div><label>Circle name</label><input type="text" value="${esc(D.circle)}" onchange="adm({op:'circle',name:this.value.trim()||'My Convoy'})"></div>
+<div class="box" ${SRV?'style="display:none"':""}><h3>Backup &amp; data</h3><textarea id="bk" rows="4" placeholder="Export fills this box. Paste a backup here to import."></textarea><div class="c2"><button class="b s" onclick="$('#bk').value=JSON.stringify(D);toast('Backup ready — copy it')">Export</button><button class="b s" onclick="imp()">Import</button><button class="b s" onclick="D.users=D.users.filter(u=>!u.demo);save();rAL();toast('Demo members removed')">Remove demo members</button><button class="b d" onclick="this.dataset.s?rst():(this.dataset.s=1,this.textContent='Tap again to confirm')">Reset all</button></div></div>`;rAL();rCo()}
+function rAL(){const el=$("#al");if(!el)return;const act=D.users.filter(u=>u.status==="active"),mrr=act.reduce((a,u)=>a+PLANS[u.plan].p,0);
+$("#st").innerHTML=`<div><b>${D.users.length}</b><small>users</small></div><div><b>$${mrr.toFixed(2)}</b><small>MRR</small></div><div><b>${act.filter(u=>u.plan!=="free").length}</b><small>paid</small></div>`;
+const L=D.users.filter(u=>!aq||(u.name+u.email).toLowerCase().includes(aq.toLowerCase()));
+el.innerHTML=L.map(u=>`<div class="row">${av(u)}<div class="g"><b>${esc(u.name)}</b><span class="pill ${u.role!=="member"?"ac":""}">${u.role}</span>${u.status!=="active"?'<span class="pill bad">suspended</span>':""}${u.demo?'<span class="pill">demo</span>':""}<br><small>${esc(u.email)} · ${left(u)}</small>
+<div class="c2"><select onchange="setPlan('${u.id}',this.value,30)">${Object.keys(PLANS).map(k=>`<option value="${k}" ${u.plan===k?"selected":""}>${PLANS[k].n}</option>`).join("")}</select><button onclick="ext('${u.id}')">+30d</button><button onclick="sus('${u.id}')">${u.status==="active"?"Suspend":"Restore"}</button>${me().role==="owner"&&u.role!=="owner"?`<button onclick="rol('${u.id}')">${u.role==="admin"?"Demote":"Make admin"}</button>`:""}<button onclick="rem('${u.id}')">Remove</button></div></div></div>`).join("")||"<p class=mu>No matches.</p>"}
+function addU(){const n=$("#nn").value.trim(),e=$("#ne").value.trim().toLowerCase();if(!n||!/\S+@\S+/.test(e))return toast("Enter a name and valid email");if(D.users.some(u=>u.email===e))return toast("That email already exists");
+const u=mkU(n,e,"free","sedan",COLORS[D.users.length%8],70);u.demo=false;D.users.push(u);S[u.id]=mkc();setPlan(u.id,$("#np").value,30);$("#nn").value=$("#ne").value="";toast("Member added")}
+function imp(){try{const d=JSON.parse($("#bk").value);if(!Array.isArray(d.users))throw 0;D=d;save();start();toast("Backup imported")}catch(e){toast("That backup isn’t valid")}}
+function rst(){try{localStorage.removeItem(KEY)}catch(e){}load();S={};start()}
+function out(t){con.push(t);con=con.slice(-40);rCo()}
+function rCo(){const e=$("#co");if(e){e.textContent=con.join("\n");e.scrollTop=1e5}}
+function run(t){t=t.trim();if(!t)return;con.push("› "+t);const a=t.replace(/^\//,"").split(/\s+/),k=a[0].toLowerCase(),U=()=>{const u=fu(a[1]||"");if(!u)out("No user matches “"+(a[1]||"")+"”");return u};
+if(!staff())return out("Admins only");
+switch(k){
+case"help":out("users [q] · plan <user> <free|plus|pro> [days] · extend <user> <days> · suspend|restore <user> · role <user> admin|member · remove <user> · broadcast <text> · stats");break;
+case"users":case"find":{const s=a.slice(1).join(" ").toLowerCase(),r=D.users.filter(u=>!s||(u.name+u.email).toLowerCase().includes(s));out(r.length?r.map(u=>`${u.name} <${u.email}> ${u.plan}/${u.role}/${u.status}`).join("\n"):"No matches")}break;
+case"plan":{const u=U();if(!u)break;const p=(a[2]||"").toLowerCase();if(!PLANS[p]){out("Plan must be free, plus or pro");break}setPlan(u.id,p,+a[3]||30).then(()=>out(`${u.name} → ${PLANS[p].n}`+(p!=="free"?` for ${+a[3]||30} days`:"")))}break;
+case"extend":{const u=U();if(!u)break;ext(u.id,+a[2]||30).then(()=>out(`${u.name} extended ${+a[2]||30} days`))}break;
+case"suspend":case"restore":{const u=U();if(!u)break;if(prot(u)){out("Can’t change that account");break}adm({op:"status",id:u.id,status:k==="suspend"?"suspended":"active"});out(`${u.name} ${k==="suspend"?"suspended":"restored"}`)}break;
+case"role":{const u=U();if(!u)break;if(me().role!=="owner"||u.role==="owner"||!["admin","member"].includes(a[2])){out("Owner only: role <user> admin|member");break}adm({op:"role",id:u.id,role:a[2]});out(`${u.name} is now ${a[2]}`)}break;
+case"remove":{const u=U();if(!u)break;if(prot(u)){out("Can’t remove that account");break}adm({op:"remove",id:u.id});out(u.name+" removed")}break;
+case"broadcast":{const m=a.slice(1).join(" ");if(!m){out("Usage: broadcast <text>");break}adm({op:"banner",text:m});out("Sent to everyone")}break;
+case"stats":{const act=D.users.filter(u=>u.status==="active");out(`${D.users.length} users · ${act.length} active · free ${act.filter(u=>u.plan==="free").length}, plus ${act.filter(u=>u.plan==="plus").length}, pro ${act.filter(u=>u.plan==="pro").length} · MRR $${act.reduce((x,u)=>x+PLANS[u.plan].p,0).toFixed(2)}`)}break;
+default:out("Unknown command. Try help")}}
+/* ---------- auth & boot ---------- */
+function rAuth(){const ex=SRV?[]:D.users.filter(u=>!u.demo&&u.status==="active");$("#auth").style.display="flex";$("#auth").innerHTML=`<div><h2 style="font-size:30px">🚗 Convoy</h2><p class="mu">Share your location with the people you trust. You choose when you’re visible.</p><label>Your name</label><input type="text" id="an"><label>Email</label><input type="email" id="ae" autocapitalize="none">${SRV?`<label>Passcode (6+ characters)</label><input type="password" id="ap"><label>Invite code (new members only)</label><input type="text" id="ac" autocapitalize="characters">`:""}<div class="c2"><button class="b" style="width:100%;padding:12px" onclick="join()">Join / sign in</button></div>
+${ex.length?`<label>Existing accounts</label><div class="c2">${ex.map(u=>`<button onclick="sw('${u.id}')">${esc(u.name)}</button>`).join("")}</div>`:""}<p class="mu"><small>${SRV?"The first account creates the Convoy and becomes the owner. Everyone else needs the invite code.":"The first account becomes the owner. Data is saved on this device only."}</small></p></div>`}
+async function join(){const n=$("#an").value.trim(),e=$("#ae").value.trim().toLowerCase();
+if(SRV){const r=await api("join",{name:n,email:e,pass:$("#ap").value,code:$("#ac").value.trim()});if(r.err)return toast(r.err);TOK=r.token;try{localStorage.setItem("convoy.tok",TOK)}catch(x){}await sync();return start()}
+if(!n||!/\S+@\S+/.test(e))return toast("Enter your name and a valid email");
+let u=D.users.find(x=>x.email===e);if(u&&u.status!=="active")return toast("This account is suspended");
+if(!u){const first=!D.users.some(x=>x.role==="owner");u={id:uid(),name:n,email:e,role:first?"owner":"member",plan:first?"pro":"free",end:null,status:"active",vehicle:"sedan",color:COLORS[D.users.length%8],share:true,bat:80};D.users.push(u)}
+D.me=u.id;save();start()}
+function start(){D.users.forEach(u=>{if(!S[u.id])S[u.id]=SRV?{h:[]}:mkc()});norm();if(!D.me){$("#nav").innerHTML="";return rAuth()}$("#auth").style.display="none";if(me().share)gps();go(tab)}
+let last=performance.now(),acc=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1e3);last=t;acc+=dt;if(!SRV)for(const k in S)step(S[k],dt*5);
+if(follow&&sel&&D.me){const u=D.users.find(x=>x.id===sel),p=u&&pos(u);if(p){cam.x+=(p.x-cam.x)*.12;cam.y+=(p.y-cam.y)*.12}}
+if(acc>=1){acc=0;if(D.me){for(const u of D.users){const p=pos(u),k=S[u.id];if(p&&k){k.h.push({x:p.x,y:p.y});if(k.h.length>80)k.h.shift()}}
+document.querySelectorAll("[data-s]").forEach(e=>{const u=D.users.find(x=>x.id===e.dataset.s);if(u)e.textContent=stat(u)});if(tab==="people")rPL();glTrails();navTick()}}
+if(tab==="map"){if(GLON)glUpdate(dt);else draw()}requestAnimationFrame(loop)}
+const ll=(x,y)=>[ORG.lng+x/(111320*Math.cos(ORG.lat*Math.PI/180)),ORG.lat+y/110540];
+const LIB="https://tiles.openfreemap.org/styles/liberty",SAT={version:8,sources:{omt:{type:"vector",url:"https://tiles.openfreemap.org/planet"},s:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19,attribution:"© Esri, Maxar, Earthstar Geographics"}},layers:[{id:"s",type:"raster",source:"s"}]};
+function glBld(){const st=GL.getStyle();if(!st||GL.getLayer("b3d"))return;const sid=Object.keys(st.sources).find(k=>st.sources[k].type==="vector");if(!sid)return;
+st.layers.filter(l=>l.type==="fill-extrusion").forEach(l=>GL.setLayoutProperty(l.id,"visibility","none"));const sym=st.layers.find(l=>l.type==="symbol"),h=["coalesce",["get","render_height"],10];
+GL.addLayer({id:"b3d",type:"fill-extrusion",source:sid,"source-layer":"building",minzoom:14,paint:{"fill-extrusion-color":GS==="sat"?"#d9d4ea":GS==="dark"?bcol():["interpolate",["linear"],h,0,"#ece9f4",80,"#d4cdea",250,"#b9aedd"],"fill-extrusion-height":h,"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":GS==="sat"?.78:.95,"fill-extrusion-vertical-gradient":true}},sym&&sym.id)}
+const md=()=>D.layer==="sat"&&plan().sat?"sat":D.layer==="street"?"street":"dark";
+function glDark(){const st=GL.getStyle();if(!st)return;const P=(i,k,v)=>{try{GL.setPaintProperty(i,k,v)}catch(e){}};
+for(const l of st.layers){const t=(l["source-layer"]||"")+l.id;
+if(l.type==="background")P(l.id,"background-color",hc(19));
+else if(l.type==="fill")P(l.id,"fill-color",/water/.test(t)?hc(29,1.05):/park|wood|grass|landcover/.test(t)?hc(23):/building/.test(t)?hc(15):hc(20));
+else if(l.type==="line"){if(/water/.test(t))P(l.id,"line-color",hc(29,1.05));else if(/boundary|admin/.test(t))GL.setLayoutProperty(l.id,"visibility","none");else P(l.id,"line-color",/casing/.test(l.id)?hc(15):/motorway|trunk|primary/.test(l.id)?hc(61,1.3):/road|street|bridge|tunnel|secondary|tertiary|minor/.test(t)?hc(48,.9):hc(33))}
+else if(l.type==="symbol"){P(l.id,"text-color",hc(92,2));P(l.id,"text-halo-color",hc(15))}}}
+const hv=(a,b)=>{const r=Math.PI/180;return Math.hypot((b[0]-a[0])*r*Math.cos((a[1]+b[1])/2*r),(b[1]-a[1])*r)*6371000};
+const fd=m=>m<160?Math.round(m*3.281/50)*50+" ft":(m/1609.34).toFixed(m<16093?1:0)+" mi",ftm=t=>t<3600?Math.max(1,Math.round(t/60))+" min":Math.floor(t/3600)+" h "+Math.round(t%3600/60)+" m";
+const IC={left:"↰",right:"↱","slight left":"↖","slight right":"↗","sharp left":"↙","sharp right":"↘",straight:"↑",uturn:"⮌"},RC=()=>{try{return JSON.parse(localStorage.getItem("convoy.rc")||"[]")}catch(e){return[]}};
+function ins(st){const m=st.maneuver,nm=st.name?" onto "+st.name:"";if(m.type==="arrive")return"Arrive at your destination";if(/roundabout|rotary/.test(m.type))return"Enter the roundabout"+nm;if(m.type==="depart")return"Head out"+nm;if(m.type==="continue"||m.modifier==="straight")return"Continue straight"+nm;return"Turn "+(m.modifier||"")+nm}
+function speak(t){if(NAV.mute||!window.speechSynthesis)return;try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+function rGps(){$("#v-gps").innerHTML=`<h2>GPS</h2><input type="text" id="gq" placeholder="Where to?" autocomplete="off" oninput="gs(this.value)"><div class="box" id="gl" style="margin-top:12px"></div>`;rGl()}
+function rGl(){SL=GR.length?GR:RC();$("#gl").innerHTML=(GR.length||!SL.length?"":'<small class="mu">Recent</small>')+(SL.map((f,i)=>`<div class="row" onclick="goTo(${i})"><i class="av" style="background:var(--ac)">📍</i><div class="g"><b>${esc(f.n)}</b><br><small>${esc(f.s||"")}</small></div></div>`).join("")||"<p class=mu>Search for a place to get directions.</p>")}
+function gs(q){clearTimeout(GT);if(q.trim().length<3){GR=[];return rGl()}GT=setTimeout(async()=>{try{const p=pos(me()),c=p?ll(p.x,p.y):[ORG.lng,ORG.lat],r=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lat=${c[1]}&lon=${c[0]}`)).json();
+GR=r.features.map(f=>{const o=f.properties;return{n:o.name||o.street||"Place",s:[o.housenumber&&o.street?o.housenumber+" "+o.street:o.street,o.city,o.state].filter(Boolean).join(", "),lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}});rGl()}catch(e){toast("Search needs an internet connection")}},350)}
+async function route(to){const p=pos(me());let a;if(p)a=ll(p.x,p.y);else if(GLON){const c=GL.getCenter();a=[c.lng,c.lat];toast("No GPS yet — routing from the map center")}else{toast("Turn on location first");return false}
+try{const j=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`)).json(),r=j.routes[0];NAV.route={coords:r.geometry.coordinates,dist:r.distance,dur:r.duration,steps:r.legs[0].steps};NAV.dest=to;NAV.idx=0;glRoute();return true}catch(e){toast("Couldn’t find a route");return false}}
+async function goTo(i){const f=SL[i];if(!f)return;try{localStorage.setItem("convoy.rc",JSON.stringify([f,...RC().filter(x=>x.n!==f.n)].slice(0,6)))}catch(e){}NAV.active=false;toast("Finding route…");
+if(await route(f)){go("map");navUI();if(GLON){let b=[1e9,1e9,-1e9,-1e9];NAV.route.coords.forEach(c=>{b=[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[0]),Math.max(b[3],c[1])]});GL.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:110,bottom:200,left:40,right:40},pitch:0,duration:1200})}}}
+function glRoute(){const s=GL&&GL.getSource&&GL.getSource("rt");if(s)s.setData(NAV.route?{type:"Feature",geometry:{type:"LineString",coordinates:NAV.route.coords}}:{type:"FeatureCollection",features:[]})}
+function navStart(){const R=NAV.route;if(!R)return;if(!pos(me())){gps(1);return toast("Turn on location to start navigation")}NAV.active=true;NAV.free=false;NAV.idx=0;NAV.said=-1;if(GLON)GL.easeTo({pitch:62,zoom:17.5,padding:{top:260,bottom:0,left:0,right:0},duration:1000});navUI();navTick();speak("Starting navigation. "+ins(R.steps[1]||R.steps[0]))}
+function navEnd(){NAV.route=null;NAV.active=false;NAV.dest=null;glRoute();navUI();try{speechSynthesis.cancel()}catch(e){}if(GLON)GL.easeTo({pitch:60,padding:{top:0,bottom:0,left:0,right:0},duration:800})}
+function navUI(){const R=NAV.route,a=NAV.active;$("#card").classList.toggle("hid",!!R);$("#top").classList.toggle("hid",a);$("#nb").style.display=a?"flex":"none";$("#ns").style.display=R?"block":"none";if(!R){$("#nb").innerHTML=$("#ns").innerHTML="";return}
+$("#ns").innerHTML=a?`<div class="cd nsx"><div><b id="ne">—</b><br><small id="nd">—</small></div><button class="pl2" onclick="NAV.mute=!NAV.mute;navUI()">${NAV.mute?"🔇":"🔊"}</button>${NAV.free?'<button class="pl2" onclick="NAV.free=false;navUI()">➤ Re-centre</button>':""}<button class="b d" onclick="navEnd()">End</button></div>`:`<div class="cd nsx"><div><b>${esc(NAV.dest.n)}</b><br><small>${ftm(R.dur)} · ${fd(R.dist)}</small></div><button class="b s" onclick="navEnd()">Cancel</button><button class="b" onclick="navStart()">Start</button></div>`;
+if(a)$("#nb").innerHTML=`<span id="na">↑</span><div><b id="nm">—</b><br><span id="nt">—</span></div>`}
+function navTick(){const R=NAV.route;if(!R||!NAV.active)return;const p=pos(me());if(!p)return;const q=ll(p.x,p.y),S2=R.steps;let nx=S2[NAV.idx+1];if(!nx)return navEnd();let d=hv(q,nx.maneuver.location);
+if(d<30){if(nx.maneuver.type==="arrive"){navEnd();toast("You’ve arrived");speak("You have arrived");return}NAV.idx++;nx=S2[NAV.idx+1];d=hv(q,nx.maneuver.location)}
+let rem=d;for(let i=NAV.idx+1;i<S2.length;i++)rem+=S2[i].distance;rem=Math.min(rem,R.dist);const sec=R.dur*rem/Math.max(R.dist,1),g=(i,t)=>{const e=$(i);if(e)e.textContent=t};
+g("#na",IC[nx.maneuver.modifier]||(nx.maneuver.type==="arrive"?"📍":"↑"));g("#nm",fd(d));g("#nt",ins(nx));g("#ne",ftm(sec)+" · "+fd(rem));g("#nd","ETA "+new Date(Date.now()+sec*1e3).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));
+if(d<350&&NAV.said!==NAV.idx){NAV.said=NAV.idx;speak("In "+fd(d)+", "+ins(nx))}
+let md2=1e9;for(const c of R.coords){const e=hv(q,c);if(e<md2)md2=e}
+if(md2>80){if(++NAV.off>=3&&Date.now()-NAV.rr>8e3){NAV.rr=Date.now();NAV.off=0;route(NAV.dest).then(()=>navUI())}}else NAV.off=0}
+let CT=0;const CG={sed:{bh:.95,c:[-.28,.12,.84,1,1.42]},suv:{bh:1.15,c:[-.4,.18,.9,1.15,1.78]},truck:{bh:1.1,c:[-.02,.3,.9,1.1,1.8]},jeep:{bh:1.15,c:[-.36,.3,.92,1.15,1.9]},boxy:{bh:1.2,c:[-.4,.32,.92,1.2,1.95]},wedge:{bh:.8,c:[-.1,.18,.8,.8,1.15]},road:{bh:.85,c:[-.12,.1,.7,.85,1.12]},cyber:{bh:1.25,c:[-.42,.2,.9,1.25,1.75]},glass:{bh:.95,c:[-.28,.2,.88,.95,1.48]},round:{bh:.95,c:[-.2,.2,.84,.95,1.4]},stripe:{bh:.9,c:[-.25,.1,.84,.9,1.32]}};
+function carSet(L){if(T3.on)return;const now=performance.now();if(now-CT<33)return;CT=now;const src=GL.getSource("cars");if(!src)return;
+const mpp=78271.5*Math.cos(ORG.lat*Math.PI/180)/2**GL.getZoom(),k=Math.max(1,38*mpp/4.7),F=[];
+for(const[u,d]of L){const m=cm(u.vehicle),g=CG[m.g||"sed"]||CG.sed,ca=Math.cos(d.a),sa=Math.sin(d.a),Lr=m.L/8,W=m.W/8.5,h2=Lr/2,w2=W/2,col=u.color;
+const add=(r,b,h,c)=>F.push({type:"Feature",properties:{c,b:b*k,h:h*k,i:u.id},geometry:{type:"Polygon",coordinates:[[[r[0],r[2]],[r[1],r[2]],[r[1],r[3]],[r[0],r[3]],[r[0],r[2]]].map(([a,b2])=>ll(d.x+(a*ca-b2*sa)*k,d.y+(a*sa+b2*ca)*k))]}});
+if(u.id===sel)add([-h2-.6,h2+.6,-w2-.6,w2+.6],0,.06,ACC);
+add([-h2,h2,-w2,w2],.28,g.bh,col);
+for(const a of[-.3,.3])for(const b of[-1,1]){const v0=b>0?w2-.1:-w2-.12;add([a*Lr-.38,a*Lr+.38,v0,v0+.22],0,.62,"#0b0a14")}
+const[c0,c1,cv,cb,ct]=g.c;add([c0*Lr,c1*Lr,-cv*w2,cv*w2],cb,ct-.07,"#232c44");add([c0*Lr+.05,c1*Lr-.05,-cv*w2+.06,cv*w2-.06],ct-.07,ct,col);
+for(const b of[-1,1]){const v0=b*w2*.5-.18,v1=b*w2*.5+.18;add([h2-.1,h2+.04,v0,v1],.5,.72,"#fff2a8");add([-h2-.04,-h2+.1,v0,v1],.55,.72,"#ff3b30")}}
+src.setData({type:"FeatureCollection",features:F})}
+let ACC="#8d6bff",HUE=247,SAT2=45;
+const hc=(l,f)=>`hsl(${HUE},${Math.min(100,Math.round(SAT2*(f||1)))}%,${l}%)`,bcol=()=>["interpolate",["linear"],["coalesce",["get","render_height"],10],0,hc(22),80,hc(33),250,hc(48)];
+function theme(x){ACC=x;const r=parseInt(x.slice(1,3),16)/255,g=parseInt(x.slice(3,5),16)/255,b=parseInt(x.slice(5,7),16)/255,mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);let h=0;if(d){h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=Math.round(h*60)}HUE=h;SAT2=mx&&d/mx<.15?6:45;
+const R=document.documentElement.style;R.setProperty("--ac",x);R.setProperty("--on",.299*r+.587*g+.114*b>.6?"#111":"#fff");R.setProperty("--bg",hc(8,1.3));R.setProperty("--cd",hc(17));R.setProperty("--ln",hc(26,.8));R.setProperty("--mu",hc(74,.7));
+if(GL&&GLON){try{GL.setPaintProperty("rt","line-color",x);if(GS==="dark"){glDark();GL.setPaintProperty("b3d","fill-extrusion-color",bcol())}}catch(e){}}}
+function setAcc(x){if(Math.max(...[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)))<128)return toast("Pick a brighter color so it stays readable");theme(x);try{localStorage.setItem("convoy.acc",x)}catch(e){}if(tab==="me")rMe()}
+const T3={on:false,cars:{}};let LE="",TAPT=0;
+const PR={sed:[[[-.5,.3],[-.5,.9],[-.18,.98],[.18,.98],[.5,.86],[.5,.3]],[[-.27,.98],[-.17,1.42],[.04,1.45],[.2,.98]]],
+suv:[[[-.5,.3],[-.5,1.15],[.5,1],[.5,.3]],[[-.46,1.15],[-.42,1.8],[.12,1.8],[.26,1.15]]],
+truck:[[[-.5,.3],[-.5,1.1],[-.05,1.1],[-.05,1.15],[.5,1.05],[.5,.3]],[[-.02,1.15],[0,1.85],[.18,1.85],[.28,1.15]]],
+jeep:[[[-.5,.3],[-.5,1.15],[.5,1],[.5,.3]],[[-.46,1.15],[-.46,1.9],[.2,1.9],[.3,1.15]]],
+boxy:[[[-.5,.3],[-.5,1.2],[.5,1.05],[.5,.3]],[[-.48,1.2],[-.48,1.95],[.22,1.95],[.28,1.2]]],
+wedge:[[[-.5,.3],[-.5,.78],[-.1,.85],[.5,.5],[.5,.3]],[[-.12,.85],[.02,1.12],[.12,1.12],[.3,.72]]],
+stripe:[[[-.5,.3],[-.5,.92],[-.2,.95],[.5,.78],[.5,.3]],[[-.22,.95],[-.12,1.3],[.05,1.32],[.2,.95]]],
+road:[[[-.5,.3],[-.5,.85],[.5,.72],[.5,.3]],[[0,.85],[.06,1.08],[.1,1.08],[.18,.8]]],
+cyber:[[[-.5,.3],[-.5,1.3],[.5,.65],[.5,.3]],[[-.42,1.3],[-.2,1.75],[.12,1.25]]],
+glass:[[[-.5,.3],[-.5,.9],[-.18,.98],[.18,.98],[.5,.86],[.5,.3]],[[-.3,.98],[-.2,1.4],[.1,1.48],[.22,.98]]]};PR.round=PR.sed;
+function buildCar(m,col){const g=new THREE.Group(),L=m.L/8,W=m.W/8.5,T=m.g||"sed",[lo,gh]=PR[T]||PR.sed,D2=THREE.DoubleSide,
+M=c=>new THREE.MeshLambertMaterial({color:c,side:D2}),B=c=>new THREE.MeshBasicMaterial({color:c,side:D2}),bm=M(col),gm=M(0x18233a),dk=M(0x0b0a14),
+ex=(pts,w,mat,bv)=>{const sh=new THREE.Shape(pts.map(q=>new THREE.Vector2(q[0]*L,q[1]))),ge=new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:true,bevelThickness:bv,bevelSize:bv,bevelSegments:2});ge.rotateX(Math.PI/2);ge.translate(0,w/2,0);g.add(new THREE.Mesh(ge,mat))},
+bx=(w,h,d,mat,x,y,z)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);b.position.set(x,y,z);g.add(b)};
+ex(lo,W*.94,bm,.07);ex(gh,W*.78,gm,.04);
+const top=Math.max(...gh.map(q=>q[1])),tp=gh.filter(q=>q[1]>top-.03),u0=Math.min(...tp.map(q=>q[0]))*L,u1=Math.max(...tp.map(q=>q[0]))*L;bx(u1-u0+.14,W*.78,.1,bm,(u0+u1)/2,0,top+.04);
+const tg=new THREE.CylinderGeometry(.36,.36,.3,18),rg=new THREE.CylinderGeometry(.21,.21,.32,12),rm=M(0xc9ccd6);
+for(const a of[-.31,.31])for(const sd of[-1,1]){const t=new THREE.Mesh(tg,dk);t.position.set(a*L,sd*(W/2-.02),.36);const r=new THREE.Mesh(rg,rm);r.position.copy(t.position);g.add(t,r)}
+bx(.22,W*.92,.26,dk,L/2,0,.42);bx(.22,W*.92,.26,dk,-L/2,0,.42);
+for(const sd of[-1,1]){bx(.1,.42,.18,B(0xfff2a8),L/2+.05,sd*W*.3,.72);bx(.1,.42,.18,B(0xff3b30),-L/2-.05,sd*W*.3,.72)}
+if(T==="wedge"||T==="stripe")bx(.5,W*.8,.07,bm,-L/2+.15,0,lo[1][1]+.32);
+if(T==="suv"||T==="boxy"||T==="jeep")bx(L*.4,W*.66,.05,dk,-L*.12,0,top+.16);
+if(T==="stripe"){bx(L*.32,.14,.02,B(0xffffff),L*.28,.2,.92);bx(L*.32,.14,.02,B(0xffffff),L*.28,-.2,.92)}
+const sh=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,side:D2}));sh.scale.set(L*.62,W*.62,1);sh.position.z=.04;g.add(sh);return g}
+const carLayer={id:"cars3t",type:"custom",renderingMode:"3d",
+onAdd(map,gl){T3.cam=new THREE.Camera();T3.scene=new THREE.Scene();T3.scene.add(new THREE.AmbientLight(0xffffff,.7));const d=new THREE.DirectionalLight(0xffffff,.9);d.position.set(40,-60,90);T3.scene.add(d);T3.cars={};
+if(!T3.r){T3.r=new THREE.WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:true});T3.r.autoClear=false}T3.on=true},
+onRemove(){T3.on=false},
+render(gl,matrix){const o=maplibregl.MercatorCoordinate.fromLngLat([ORG.lng,ORG.lat],0),s=o.meterInMercatorCoordinateUnits();T3.cam.projectionMatrix=new THREE.Matrix4().fromArray(matrix).multiply(new THREE.Matrix4().makeTranslation(o.x,o.y,o.z).scale(new THREE.Vector3(s,-s,s)));T3.r.resetState();T3.r.render(T3.scene,T3.cam)}};
+function addCars3(){if(!GL||GL.getLayer("cars3t"))return;try{GL.addLayer(carLayer)}catch(e){T3.on=false}}
+function cars3(L){const mpp=78271.5*Math.cos(ORG.lat*Math.PI/180)/2**GL.getZoom(),k=Math.max(1,46*mpp/4.7),ids={};
+for(const[u,d]of L){ids[u.id]=1;const key=u.vehicle+u.color;let c=T3.cars[u.id];
+if(!c||c.key!==key){if(c)T3.scene.remove(c.g);c={key,g:buildCar(cm(u.vehicle),u.color)};c.pad=new THREE.Mesh(new THREE.CircleGeometry(3.4,32),new THREE.MeshBasicMaterial({color:ACC,transparent:true,opacity:.55,side:THREE.DoubleSide}));c.pad.position.z=.05;c.g.add(c.pad);T3.cars[u.id]=c;T3.scene.add(c.g)}
+c.g.position.set(d.x,d.y,0);c.g.rotation.z=d.a;c.g.scale.setScalar(k);c.pad.visible=u.id===sel;c.pad.material.color.set(ACC)}
+for(const id in T3.cars)if(!ids[id]){T3.scene.remove(T3.cars[id].g);delete T3.cars[id]}}
+function locHelp(){if($("#hp"))return;const d=document.createElement("div");d.id="hp";d.innerHTML=`<div><h3>📍 Location isn’t working</h3><p class="mu">${esc(LE||"Your browser didn’t share your location.")}</p><p>Check these:<br>1. <b>iPhone Safari:</b> tap <b>aA</b> in the address bar, then <b>Website Settings</b>, <b>Location</b>, <b>Allow</b>.<br>2. <b>Settings, Privacy &amp; Security, Location Services</b> must be on, with <b>Safari Websites</b> (or your browser) set to <b>While Using</b>.<br>3. Reload this page.</p><div class="c2"><button class="b" onclick="$('#hp').remove();gps(1)">Try again</button><button class="b s" onclick="useCenter()">Use map center</button><button class="b s" onclick="$('#hp').remove()">Close</button></div></div>`;document.body.appendChild(d)}
+function useCenter(){if(!GLON)return toast("The map isn’t ready yet");const c=GL.getCenter();G={x:(c.lng-ORG.lng)*111320*Math.cos(ORG.lat*Math.PI/180),y:(c.lat-ORG.lat)*110540,v:0,h:LH};LS="ok";fix=1;LOC={lat:c.lat,lng:c.lng,v:0,h:null};const h=$("#hp");if(h)h.remove();toast("Using the map center as your location");locChip()}
+function glLoad(){const l=document.createElement("link");l.rel="stylesheet";l.href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css";document.head.appendChild(l);const e=document.createElement("script");e.src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js";e.onload=glInit;document.head.appendChild(e);const t=document.createElement("script");t.src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js";t.onload=()=>{if(GL&&GLON)addCars3()};document.head.appendChild(t)}
+function glInit(){if(!window.maplibregl||GL)return;GS=md();
+$("#mapgl").style.display="block";GL=new maplibregl.Map({container:"mapgl",style:GS==="sat"?SAT:LIB,center:ll(cam.x,cam.y),zoom:16.4,pitch:0,maxPitch:80,attributionControl:false});
+GL.addControl(new maplibregl.AttributionControl({compact:true}),"top-left");new ResizeObserver(()=>{if(GL){GL.resize();GL.triggerRepaint()}}).observe($("#mapgl"));
+GL.on("style.load",()=>{GL.addSource("tr",{type:"geojson",data:{type:"FeatureCollection",features:[]}});GL.addLayer({id:"tr",type:"line",source:"tr",paint:{"line-color":["get","c"],"line-width":4,"line-opacity":.7},layout:{"line-cap":"round","line-join":"round"}});GL.addSource("rt",{type:"geojson",data:{type:"FeatureCollection",features:[]}});GL.addLayer({id:"rtc",type:"line",source:"rt",paint:{"line-color":"#0b0a24","line-width":11},layout:{"line-cap":"round","line-join":"round"}});GL.addLayer({id:"rt",type:"line",source:"rt",paint:{"line-color":ACC,"line-width":7},layout:{"line-cap":"round","line-join":"round"}});glBld();if(GS==="dark")glDark();glRoute();GL.addSource("cars",{type:"geojson",data:{type:"FeatureCollection",features:[]}});GL.addLayer({id:"cars3d",type:"fill-extrusion",source:"cars",paint:{"fill-extrusion-color":["get","c"],"fill-extrusion-height":["get","h"],"fill-extrusion-base":["get","b"],"fill-extrusion-opacity":1,"fill-extrusion-vertical-gradient":true}});if(window.THREE)addCars3()});
+GL.once("load",()=>{GLON=true;if(window.THREE)addCars3();cv.style.display="none";GL.easeTo({pitch:60,bearing:-18,duration:2200})});
+GL.on("dragstart",()=>{follow=false;if(NAV.active){NAV.free=true;navUI()}});GL.on("click",e=>{const h=GL.getLayer("cars3d")&&GL.queryRenderedFeatures(e.point,{layers:["cars3d"]})[0];if(h){sel=h.properties.i;follow=false;rCard()}else if(sel){sel=null;rCard()}});
+setTimeout(()=>{if(!GLON){try{GL.remove()}catch(e){}GL=null;$("#mapgl").style.display="none"}},9000)}
+function carImg(key,col){const k=key+col;if(CC[k])return CC[k];const e=document.createElement("canvas");e.width=140;e.height=84;const x=e.getContext("2d");x.scale(2.4,2.4);car(x,29,17.5,0,col,key);return CC[k]=e.toDataURL()}
+function glTrails(){if(!GLON||!plan().trail)return;const src=GL.getSource("tr");if(src)src.setData({type:"FeatureCollection",features:vis().show.filter(u=>S[u.id]&&S[u.id].h.length>1).map(u=>({type:"Feature",properties:{c:u.color},geometry:{type:"LineString",coordinates:S[u.id].h.map(p=>ll(p.x,p.y))}}))})}
+function glUpdate(dt){if(!D.me)return;const F3=[],V=vis().show,ids=V.map(u=>u.id),pl=plan(),sc=cl(2**(GL.getZoom()-17)*1.3,.7,2.2),ws=md();
+if(ws!==GS){GS=ws;GL.setStyle(ws==="sat"?SAT:LIB,{diff:false})}
+for(const id in MK)if(!ids.includes(id)){MK[id].t.remove();MK[id].c.remove();delete MK[id]}
+for(const u of V){const p=pos(u);let m=MK[u.id];
+if(!m){const te=document.createElement("div"),ce=document.createElement("div"),pk=e=>{e.stopPropagation();sel=u.id;follow=false;rCard()};te.onclick=ce.onclick=pk;
+m=MK[u.id]={te,ce,t:new maplibregl.Marker({element:te,anchor:"bottom"}).setLngLat([0,0]).addTo(GL),c:new maplibregl.Marker({element:ce,rotationAlignment:"map",pitchAlignment:"map"}).setLngLat([0,0]).addTo(GL)}}
+if(!p){m.te.style.display=m.ce.style.display="none";continue}m.te.style.display="";
+const d=DP[u.id]||(DP[u.id]={x:p.x,y:p.y,a:p.ang}),k=Math.min(1,dt*3);
+if(Math.hypot(p.x-d.x,p.y-d.y)>400){d.x=p.x;d.y=p.y}else{d.x+=(p.x-d.x)*k;d.y+=(p.y-d.y)*k}
+let da=p.ang-d.a;da=Math.atan2(Math.sin(da),Math.cos(da));d.a+=da*Math.min(1,dt*6);
+const st=SRV&&p.t&&u.id!==D.me&&Date.now()-p.t>12e4,dr=!st&&!p.park&&p.v>1,cr=dr&&!!pl.car,sg=[u.name,u.color,u.id===sel,u.id===D.me].join();
+if(m.sg!==sg){m.sg=sg;m.te.className="mk"+(u.id===sel?" on":"");m.te.innerHTML=`<div class="bb"><i class="ab" style="background:${u.color}">${esc(u.name[0])}</i><div class="bt"><b>${u.id===D.me?"You":esc(u.name)}</b><small>@${esc(u.name.toLowerCase().replace(/\s+/g,"."))}</small><div class="bs"></div></div></div><i class="pt"></i>`;m.bs=null}
+const ds=DS[u.id]||(DS[u.id]={});if(dr){if(!ds.on){ds.on=1;ds.t0=Date.now();ds.d=0}else ds.d+=Math.hypot(p.x-ds.lx,p.y-ds.ly);ds.lx=p.x;ds.ly=p.y}else ds.on=0;
+const sv=Math.round(p.v*2.237),bs=u.id===D.me&&!u.share?"Hidden":dr?`<em>${sv} mph</em>${Math.max(1,Math.round((Date.now()-ds.t0)/6e4))} min · ${(ds.d/1609.34).toFixed(1)} mi`:st?"Last seen "+ftm((Date.now()-p.t)/1e3)+" ago":p.park?"🅿️ Parked":"Stopped";
+if(m.bs!==bs){m.bs=bs;m.te.querySelector(".bs").innerHTML=bs}
+m.te.style.opacity=u.id===D.me&&!u.share?.5:1;
+if(m.oy!==-24){m.oy=-24;m.t.setOffset([0,-24])}
+const q=ll(d.x,d.y);m.t.setLngLat(q);F3.push([u,d])}
+T3.on?cars3(F3):carSet(F3);if(T3.on)GL.triggerRepaint();
+if(follow&&sel&&DP[sel])GL.setCenter(ll(DP[sel].x,DP[sel].y));
+const dm=DP[D.me],pm=pos(me());if(NAV.active&&!NAV.free&&dm){const cb=GL.getBearing(),dg=90-dm.a*180/Math.PI,db=((dg-cb+540)%360)-180;GL.jumpTo({center:ll(dm.x,dm.y),bearing:pm&&pm.v>1?cb+db*.08:cb})}}
+async function api(a,o){try{const r=await fetch("/api",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,tok:TOK,...o})});return await r.json()}catch(e){return{err:"offline"}}}
+async function sync(){const r=await api("sync",{loc:LOC});if(r.err){if(r.err==="Please sign in again"){TOK="";try{localStorage.removeItem("convoy.tok")}catch(e){}D.me=null;start()}return}
+D.users=r.users;D.me=r.me;D.circle=r.circle;D.banner=r.banner;D.code=r.code;REM={};
+for(const id in r.locs){const l=r.locs[id];REM[id]={x:(l.lng-ORG.lng)*111320*Math.cos(ORG.lat*Math.PI/180),y:(l.lat-ORG.lat)*110540,v:l.v||0,park:(l.v||0)<1,ang:l.h!=null?(90-l.h)*Math.PI/180:0,t:l.t}}
+D.users.forEach(u=>{if(!S[u.id])S[u.id]={h:[]}})}
+(async()=>{const r=await api("ping");SRV=!!r.ok;let ly="dark";try{SEEN=localStorage.getItem("convoy.seen")||"";const ac=localStorage.getItem("convoy.acc");if(ac)theme(ac);ly=localStorage.getItem("convoy.lay3")||ly;if(SRV)TOK=localStorage.getItem("convoy.tok")||""}catch(e){}
+if(SRV){D={me:null,users:[],circle:"Convoy",layer:ly,banner:null};if(TOK)await sync()}else load();start();glLoad();requestAnimationFrame(loop)})();
+setInterval(()=>{norm();if(SRV&&D.me)sync().then(()=>{if(tab==="map"){rTop();const k=vis().show.map(u=>u.id).join();if(k!==SK){SK=k;rCard()}}if(tab==="admin"&&!document.activeElement.matches("input,select,textarea"))rAL();rBn()});else if(tab==="admin")rAL()},4000);
+</script></body></html>
